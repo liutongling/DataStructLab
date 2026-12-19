@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>广义表「头尾链表表示法」构造动画 · InitStrToList</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#fff; --ink:#1f2430; --sub:#5b6472; --line:#e3e6ec;
+    --blue:#2563eb; --blueBg:#eaf1ff; --blueBd:#d3e0ff;
+    --red:#e11d48; --redBg:#ffeef2; --green:#0f9d58; --greenBg:#e9f7ef;
+    --purple:#7c3aed; --purpleBg:#f4edff; --amber:#d97706; --amberBg:#fff5e6;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+    font-size:14px;line-height:1.55;}
+  .wrap{max-width:1260px;margin:0 auto;padding:18px 18px 34px;}
+  h1{font-size:19px;margin:0 0 3px;}
+  h1 span{font-size:13px;font-weight:400;color:var(--sub);}
+  .sub{color:var(--sub);font-size:13px;margin-bottom:14px;}
+  .sub code{background:#eef1f6;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;}
+
+  .ctrl{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:11px 13px;box-shadow:var(--shadow);margin-bottom:13px;
+    display:flex;flex-wrap:wrap;gap:9px;align-items:center;}
+  button{font-family:inherit;font-size:13px;cursor:pointer;border-radius:8px;
+    border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px;transition:.12s;}
+  button:hover{background:#f0f3f8;border-color:#cfd6e2;}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;}
+  button.primary:hover{background:#1d4fd7;}
+  button:disabled{opacity:.42;cursor:not-allowed;}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .seg button{border:none;border-radius:0;padding:6px 11px;background:#fff;}
+  .seg button.on{background:var(--blueBg);color:var(--blue);font-weight:600;}
+  .spacer{flex:1;}
+  .caselist{display:flex;gap:6px;flex-wrap:wrap;}
+  .caselist button{font-family:Consolas,monospace;letter-spacing:.4px;font-size:12px;}
+  .caselist button.on{background:var(--blueBg);color:var(--blue);border-color:var(--blueBd);font-weight:700;}
+
+  .bar{height:5px;background:#e8ebf1;border-radius:3px;overflow:hidden;margin-bottom:13px;}
+  .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#7c3aed);transition:.2s;}
+
+  .main{display:grid;grid-template-columns:minmax(0,.95fr) 36px minmax(0,1.42fr);gap:0;align-items:start;}
+  .col{min-width:0;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:var(--shadow);overflow:hidden;}
+  .card + .card{margin-top:12px;}
+  .card-h{font-size:12px;color:var(--sub);padding:8px 12px 0;font-weight:600;letter-spacing:.3px;
+    display:flex;align-items:center;gap:8px;}
+  .card-h .badge{font-size:10.5px;font-weight:700;color:#fff;background:var(--purple);
+    padding:1px 7px;border-radius:5px;letter-spacing:.4px;}
+  .card-b{padding:10px 12px 13px;}
+
+  .curline{font-family:Consolas,"Courier New",monospace;font-size:15px;font-weight:700;
+    padding:12px 13px;border-radius:10px;background:var(--blueBg);color:var(--blue);
+    border:1px solid var(--blueBd);word-break:break-all;min-height:50px;
+    display:flex;align-items:center;transition:.15s;}
+  .curline.k-new{background:var(--amberBg);color:var(--amber);border-color:#ffe1b8;}
+  .curline.k-write{background:var(--greenBg);color:var(--green);border-color:#c8ead6;}
+  .curline.k-link{background:var(--purpleBg);color:var(--purple);border-color:#ddc9ff;}
+  .curline.k-ret{background:var(--redBg);color:var(--red);border-color:#ffd0da;}
+  .curline.k-done{background:var(--greenBg);color:var(--green);border-color:#c8ead6;}
+  .why{margin-top:10px;font-size:12.5px;color:var(--ink);background:#fafbfd;
+    border:1px dashed #dde2ea;border-radius:9px;padding:9px 11px;min-height:52px;}
+  .why .em{color:var(--red);font-weight:600;}
+  .why .pu{color:var(--purple);font-weight:600;}
+  .why .gr{color:var(--green);font-weight:600;}
+  .why .am{color:var(--amber);font-weight:600;}
+  .why code{background:#eef1f6;padding:0 4px;border-radius:3px;font-family:Consolas,monospace;font-size:12px;}
+
+  /* --- 代码面板 --- */
+  .codebox{position:relative;max-height:452px;overflow:auto;padding:6px 4px 88px;}
+  .fnname{font-size:11.5px;font-weight:700;color:#7c3aed;background:#f6f2ff;
+    padding:4px 10px;margin:8px 6px 4px;border-radius:6px;border-left:3px solid #a78bfa;
+    position:sticky;top:0;z-index:2;}
+  .fnname.act{background:#ede4ff;}
+  .ln{display:block;font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.42;
+    padding:0 9px 0 10px;border-radius:4px;border-left:3px solid transparent;color:#3c4453;
+    white-space:pre;transition:background .12s;}
+  .ln .cm{color:#98a2b3;font-style:italic;}
+  .ln.on{background:var(--blueBg);border-left-color:var(--blue);font-weight:700;color:var(--blue);}
+  .ln.onn{background:var(--amberBg);border-left-color:var(--amber);font-weight:700;color:var(--amber);}
+  .ln.onw{background:var(--greenBg);border-left-color:var(--green);font-weight:700;color:var(--green);}
+  .ln.onl{background:var(--purpleBg);border-left-color:var(--purple);font-weight:700;color:var(--purple);}
+  .ln.onr{background:var(--redBg);border-left-color:var(--red);font-weight:700;color:var(--red);}
+  .ln.rare{color:#b6bec9;background:repeating-linear-gradient(45deg,#fbfcfe,#fbfcfe 5px,#f2f5f9 5px,#f2f5f9 10px);}
+  .raretag{font-size:9px;font-weight:700;color:#a9b4c6;border:1px solid #dde2ea;
+    padding:0 4px;border-radius:3px;margin-left:8px;letter-spacing:.3px;}
+
+  .arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:150px;}
+  .arrow .glyph{font-size:25px;color:#c3cad6;transition:.15s;line-height:1;}
+  .arrow .lab{font-size:11px;color:var(--sub);margin-top:5px;text-align:center;min-height:28px;font-weight:600;}
+  .arrow.hot .glyph{color:var(--blue);}
+  .arrow.hotn .glyph{color:var(--amber);}
+  .arrow.hotl .glyph{color:var(--purple);}
+  .arrow.hotr .glyph{color:var(--red);}
+
+  /* --- 字符串区间 --- */
+  .strrow{display:flex;gap:4px;align-items:flex-start;flex-wrap:nowrap;padding:2px 0 0;}
+  .sbox{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;}
+  .sc{width:34px;height:38px;border-radius:7px;border:2px solid #cfd6e2;background:#fff;
+    display:flex;align-items:center;justify-content:center;font-family:Consolas,monospace;
+    font-size:16px;font-weight:700;color:#2b3240;transition:.15s;}
+  .si{font-size:10px;color:#98a2b3;font-family:Consolas,monospace;}
+  .sc.inrange{background:#eef4ff;border-color:#93b4f7;color:#1d4fd7;}
+  .sc.first{background:var(--greenBg);border-color:var(--green);color:#0b6b3d;}
+  .sc.rest{background:var(--amberBg);border-color:#f5c27a;color:#92580a;}
+  .sc.scan{background:#eef4ff;border-color:#93b4f7;color:#1d4fd7;}
+  .sc.cur{outline:3px solid var(--red);outline-offset:1px;background:var(--redBg);border-color:var(--red);color:var(--red);}
+  .sc.edge{box-shadow:0 0 0 2px #7c3aed inset;}
+  .mk{font-size:11px;font-weight:800;height:14px;line-height:14px;font-family:Consolas,monospace;}
+  .mk.f{color:var(--purple);} .mk.b{color:var(--purple);} .mk.i{color:var(--red);}
+  .strmeta{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;}
+  .pill{font-family:Consolas,monospace;font-size:11.5px;padding:3px 9px;border-radius:20px;
+    background:#f0f3f8;border:1px solid var(--line);color:var(--sub);}
+  .pill b{color:var(--ink);}
+  .pill.g{background:var(--greenBg);border-color:#c8ead6;color:var(--green);}
+  .pill.am{background:var(--amberBg);border-color:#ffe1b8;color:var(--amber);}
+  .pill.pu{background:var(--purpleBg);border-color:#ddc9ff;color:var(--purple);}
+  .pill.r{background:var(--redBg);border-color:#ffd0da;color:var(--red);}
+  .pill.b{background:var(--blueBg);border-color:var(--blueBd);color:var(--blue);}
+
+  /* --- 递归栈 --- */
+  .frames{display:flex;flex-direction:column;gap:6px;}
+  .frame{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fbfcfe;
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;transition:.15s;}
+  .frame .fid{font-family:Consolas,monospace;font-size:12.5px;font-weight:700;color:#2563eb;}
+  .frame .fmeta{font-family:Consolas,monospace;font-size:11.5px;color:var(--sub);}
+  .frame.cur{border-color:var(--amber);background:var(--amberBg);box-shadow:0 0 0 2px #ffe1b8;}
+  .frame .curtag{font-size:10px;font-weight:700;color:#fff;background:var(--amber);
+    padding:1px 6px;border-radius:4px;margin-left:auto;}
+  .frame.done{opacity:.78;}
+
+  /* --- 树 --- */
+  .treewrap{overflow:auto;max-height:376px;border-radius:8px;background:
+    linear-gradient(#fbfcfe,#fff);border:1px solid #eef1f6;}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:9px;font-size:11.5px;color:var(--sub);}
+  .legend i{display:inline-block;width:14px;height:11px;border-radius:3px;margin-right:5px;
+    vertical-align:middle;border:2px solid;}
+  .lg-list i{background:#fff;border-color:#2563eb;}
+  .lg-atom i{background:var(--greenBg);border-color:var(--green);}
+  .lg-new i{background:var(--amberBg);border-color:var(--amber);}
+
+  .verdict{margin-top:14px;font-size:13px;padding:11px 13px;border-radius:10px;
+    background:var(--greenBg);color:#0b6b3d;border:1px solid #c8ead6;}
+  .verdict.warn{background:var(--amberBg);color:#92580a;border-color:#ffe1b8;}
+  .verdict code{background:#ffffffc9;padding:1px 6px;border-radius:4px;font-family:Consolas,monospace;font-weight:700;}
+
+  .node-new{animation:pop .5s ease;}
+  @keyframes pop{0%{opacity:.15;transform:scale(.86);transform-origin:center}
+    60%{transform:scale(1.05)}100%{opacity:1;transform:scale(1)}}
+
+  @media(max-width:980px){
+    .main{grid-template-columns:1fr;}
+    .arrow{flex-direction:row;padding:8px 0;gap:10px;}
+    .arrow .lab{margin:0;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>广义表「头尾链表表示法」构造动画 <span>InitStrToList</span></h1>
+  <div class="sub">
+    输入一个字符串 → 每层递归用 <code>get_first_top_element</code> 把区间切成 <code>first</code>（第一个顶层元素）+ <code>rest</code>（剩余）；
+    <code>first</code> 挂到 <code>temp-&gt;ptr.hp</code>，<code>rest</code> 递归挂到 <code>temp-&gt;ptr.tp</code>，从而拼出头尾链表。遇到 <code>(</code> 时先交给 <code>find_matching_paren</code> 找匹配右括号。
+  </div>
+
+  <div class="ctrl">
+    <button class="primary" id="btnPlay">▶ 播放</button>
+    <button id="btnPrev">◀ 上一步</button>
+    <button id="btnNext">下一步 ▶</button>
+    <button id="btnReset">⟲ 重来</button>
+    <span style="width:1px;height:22px;background:var(--line);"></span>
+    <div class="seg" id="speedSeg">
+      <button data-sp="0.5">0.5x</button>
+      <button data-sp="1" class="on">1x</button>
+      <button data-sp="2">2x</button>
+      <button data-sp="4">4x</button>
+    </div>
+    <span class="spacer"></span>
+    <span style="font-size:12px;color:var(--sub);">测试串：</span>
+    <div class="caselist" id="cases"></div>
+  </div>
+
+  <div class="bar"><i id="barFill"></i></div>
+
+  <div class="main">
+    <!-- 左列 -->
+    <div class="col">
+      <div class="card">
+        <div class="card-h">① 正在执行的行 <span class="badge" id="fnBadge">—</span></div>
+        <div class="card-b">
+          <div class="curline" id="curline">—</div>
+          <div class="why" id="why">按「播放」或「下一步」开始。</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h">完整代码（自动滚动到当前行）</div>
+        <div class="codebox" id="codeBox"></div>
+      </div>
+    </div>
+
+    <div class="arrow" id="arrow">
+      <div class="glyph" id="arrowGlyph">→</div>
+      <div class="lab" id="arrowLab"></div>
+    </div>
+
+    <!-- 右列 -->
+    <div class="col">
+      <div class="card">
+        <div class="card-h">② 字符串与区间切分</div>
+        <div class="card-b">
+          <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;flex-wrap:wrap;">
+            <span style="font-size:11px;font-weight:700;color:#fff;background:var(--blue);padding:2px 9px;border-radius:5px;">输入 a[]</span>
+            <span style="font-family:Consolas,monospace;font-size:16px;font-weight:800;color:var(--blue);letter-spacing:2px;" id="strVal"></span>
+            <span style="font-size:11.5px;color:var(--sub);margin-left:auto;" id="strMeta"></span>
+          </div>
+          <div id="strBlock"></div>
+          <div class="strmeta" id="strMetaPills"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">③ 递归调用栈（栈顶＝当前帧）</div>
+        <div class="card-b"><div class="frames" id="frames"></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">④ 头尾链表结构（逐步构建）</div>
+        <div class="card-b">
+          <div class="treewrap" id="treeWrap"></div>
+          <div class="legend">
+            <span class="lg-list"><i></i>LIST 结点（左 hp ／ 右 tp）</span>
+            <span class="lg-atom"><i></i>ATOM 原子结点</span>
+            <span class="lg-new"><i></i>刚新建 / 刚挂链</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="verdict" id="verdict">—</div>
+</div>
+
+<script>
+/* ============================================================
+   用例
+============================================================ */
+const CASES = [
+  { s:"123(45)",   note:"用户示例：普通字符 + 括号块混合" },
+  { s:"(45)",      note:"纯括号块：整体作为一个子表" },
+  { s:"1234",      note:"全普通字符：最基础的链式结构" },
+  { s:"12(345)6",  note:"括号块在中间：前后都有元素" },
+  { s:"1(23",      note:"⚠ 反例：括号未闭合，走 find_matching_paren 的 -1 异常分支" },
+];
+
+/* ============================================================
+   代码文本（完整还原用户 C 源码，带逐行 id）
+============================================================ */
+const FUNCS = [
+  { name:"1) find_matching_paren —— 找到与 s[start] 匹配的右括号", from:0 },
+  { name:"2) get_first_top_element —— 把区间切成 first / rest",   from:18 },
+  { name:"3) InitStrToList —— 递归构造头尾链表",                  from:53 },
+];
+const CODE_LINES = [
+  /* ---- find_matching_paren ---- */
+  {ids:["fmp_sig"],                     t:"int find_matching_paren(const char *s, int start, int end)"},
+  {ids:["fmp_1","fmp_sig"],             t:"{"},
+  {ids:["fmp_2"],                       t:"    if (start > end || s[start] != '(')"},
+  {ids:["fmp_2"],                       t:"        return -1;                            // 起点非法：兜底"},
+  {ids:["fmp_4"],                       t:"    int count = 0;"},
+  {ids:["fmp_5","fmp_6"],               t:"    for (int i = start; i <= end; i++)"},
+  {ids:["fmp_6","fmp_5"],               t:"    {"},
+  {ids:["fmp_7","fmp_8"],               t:"        if (s[i] == '(')"},
+  {ids:["fmp_8"],                       t:"            count++;                              // 左括号 +1"},
+  {ids:["fmp_9"],                       t:"        else if (s[i] == ')')"},
+  {ids:["fmp_11"],                      t:"        {"},
+  {ids:["fmp_11"],                      t:"            count--;                              // 右括号 -1"},
+  {ids:["fmp_13"],                      t:"            if (count == 0)"},
+  {ids:["fmp_13"],                      t:"                return i;                         // 配平 → 这就是匹配的右括号"},
+  {ids:["fmp_11","fmp_13"],             t:"        }"},
+  {ids:["fmp_5","fmp_6"],               t:"    }"},
+  {ids:["fmp_16"],                      t:"    return -1;                                // 扫完还没配平"},
+  {ids:["fmp_16","fmp_1"],              t:"}"},
+  /* ---- get_first_top_element ---- */
+  {ids:["gfte_sig"],                    t:"void get_first_top_element(const char *s, int front, int back,"},
+  {ids:["gfte_sig"],                    t:"                           int first[2], int rest[2])"},
+  {ids:["gfte_1","gfte_sig"],           t:"{"},
+  {ids:["gfte_2"],                      t:"    if (front > back)                         // 区间无效：没有元素"},
+  {ids:["gfte_3","gfte_2"],             t:"    {"},
+  {ids:["gfte_4"], rare:true,           t:"        first[0] = -1;  first[1] = -1;"},
+  {ids:["gfte_5"], rare:true,           t:"        rest[0]  =  1;  rest[1]  =  0;           // 空区间"},
+  {ids:["gfte_6"], rare:true,           t:"        return;"},
+  {ids:["gfte_7"], rare:true,           t:"    }"},
+  {ids:["gfte_8","gfte_9"],             t:"    if (s[front] == '(')                      // 以左括号开头"},
+  {ids:["gfte_9","gfte_8"],             t:"    {"},
+  {ids:["gfte_10"],                     t:"        int match_right = find_matching_paren(s, front, back);"},
+  {ids:["gfte_11"],                     t:"        if (match_right == -1)                    // 括号不匹配"},
+  {ids:["gfte_12","gfte_11"],           t:"        {"},
+  {ids:["gfte_13"],                     t:"            first[0] = -1;  first[1] = -1;"},
+  {ids:["gfte_14"],                     t:"            rest[0]  =  1;  rest[1]  =  0;"},
+  {ids:["gfte_15"],                     t:"            return;"},
+  {ids:["gfte_16","gfte_15"],           t:"        }"},
+  {ids:["gfte_17"],                     t:"        first[0] = front + 1;                     // 括号内部起点"},
+  {ids:["gfte_17"],                     t:"        first[1] = match_right - 1;               // 括号内部终点"},
+  {ids:["gfte_18"],                     t:"        rest[0]  = match_right + 1;               // 括号之后"},
+  {ids:["gfte_18"],                     t:"        rest[1]  = back;"},
+  {ids:["gfte_19","gfte_18"],           t:"    }"},
+  {ids:["gfte_21","gfte_20"],           t:"    else                                      // 普通字符"},
+  {ids:["gfte_21","gfte_20"],           t:"    {"},
+  {ids:["gfte_22"],                     t:"        first[0] = front;  first[1] = front;      // 就一个字符"},
+  {ids:["gfte_23"],                     t:"        rest[0]  = front + 1;  rest[1] = back;"},
+  {ids:["gfte_24","gfte_23"],           t:"    }"},
+  {ids:["gfte_25","gfte_18"],           t:"}"},
+  /* ---- InitStrToList ---- */
+  {ids:["its_sig"],                     t:"GLNodePtr InitStrToList(char a[], int i, int j)"},
+  {ids:["its_1","its_sig"],             t:"{"},
+  {ids:["its_2"],                       t:"    if (i > j)                              // 空区间"},
+  {ids:["its_3"],                       t:"        return NULL;"},
+  {ids:["its_4"],                       t:"    int f[2], r[2];                         // 接收切分结果"},
+  {ids:["its_5"],                       t:"    GLNodePtr temp = (GLNodePtr)malloc(sizeof(GLNode));"},
+  {ids:["its_6"],                       t:"    temp->tag = LIST;                       // 头尾链表结点"},
+  {ids:["its_7"],                       t:"    GLNodePtr head = NULL;"},
+  {ids:["its_8"],                       t:"    get_first_top_element(a, i, j, f, r);   // 切出 first / rest"},
+  {ids:["its_9"],                       t:"    if (f[0] == f[1])                       // single：单个字符"},
+  {ids:["its_10","its_9"],              t:"    {"},
+  {ids:["its_11"],                      t:"        head = (GLNodePtr)malloc(sizeof(GLNode));"},
+  {ids:["its_12"],                      t:"        InitTableAtom(&head, a[f[0]] - '0');     // head 变成原子"},
+  {ids:["its_13","its_12","its_14"],    t:"    }"},
+  {ids:["its_15","its_14"],             t:"    else                                    // multi：括号块 → 子表"},
+  {ids:["its_15","its_14"],             t:"    {"},
+  {ids:["its_16"],                      t:"        head = (GLNodePtr)malloc(sizeof(GLNode));"},
+  {ids:["its_17"],                      t:"        head->tag = LIST;"},
+  {ids:["its_18"],                      t:"        GLNodePtr headd = head;             // 尾插游标"},
+  {ids:["its_19"],                      t:"        GLNodePtr nd = (GLNodePtr)malloc(sizeof(GLNode));"},
+  {ids:["its_20"],                      t:"        InitTableAtom(&nd, a[f[0]] - '0');"},
+  {ids:["its_21"],                      t:"        headd->ptr.hp = nd;"},
+  {ids:["its_22"],                      t:"        headd->ptr.tp = NULL;"},
+  {ids:["its_23","its_24"],             t:"        for (int k = f[0] + 1; k <= f[1]; k++)"},
+  {ids:["its_24","its_23"],             t:"        {"},
+  {ids:["its_25"],                      t:"            GLNodePtr li = (GLNodePtr)malloc(sizeof(GLNode));"},
+  {ids:["its_26"],                      t:"            li->tag = LIST;"},
+  {ids:["its_27"],                      t:"            GLNodePtr ndd = (GLNodePtr)malloc(sizeof(GLNode));"},
+  {ids:["its_28"],                      t:"            ndd->tag = ATOM;"},
+  {ids:["its_28"],                      t:"            ndd->data = a[k] - '0';"},
+  {ids:["its_29"],                      t:"            li->ptr.hp = ndd;  li->ptr.tp = NULL;"},
+  {ids:["its_30"],                      t:"            headd->ptr.tp = li;  headd = li;    // 尾插"},
+  {ids:["its_31","its_30"],             t:"        }"},
+  {ids:["its_32","its_30"],             t:"    }"},
+  {ids:["its_33"],                      t:"    temp->ptr.hp = head;                    // 挂第一个顶层元素"},
+  {ids:["its_34"],                      t:"    temp->ptr.tp = InitStrToList(a, r[0], r[1]);  // 递归挂剩余"},
+  {ids:["its_35"],                      t:"    return temp;"},
+  {ids:["its_36","its_35"],             t:"}"},
+];
+
+/* ============================================================
+   核心：带时间线快照的算法复刻
+============================================================ */
+function run(src, record){
+  const a = src.split('');
+  const N = a.length;
+  let uid = 0;
+  const nodes = [];
+  const steps = [];
+  const stack = [];
+  let root = null;
+  let ctx = { front:null, back:null, f0:null, f1:null, r0:null, r1:null,
+              scanFrom:null, scanTo:null, scanI:null, count:null };
+
+  const nid = () => 'n' + (uid++);
+  function add(type, value){
+    const n = { id:nid(), type, value:(value===undefined?null:value), hp:null, tp:null };
+    nodes.push(n); return n;
+  }
+  const get = id => nodes.find(n => n.id === id);
+
+  function snap(o){
+    if (!record) return;
+    steps.push(Object.assign({
+      nodes: nodes.map(n => ({ id:n.id, type:n.type, value:n.value, hp:n.hp, tp:n.tp })),
+      stack: stack.map(f => ({ i:f.i, j:f.j, temp:f.temp, f0:f.f0, f1:f.f1, r0:f.r0, r1:f.r1, stage:f.stage })),
+      root: root,
+      ctx: Object.assign({}, ctx),
+    }, o));
+  }
+
+  /* ---------- find_matching_paren ---------- */
+  function fmp(start, end){
+    ctx.scanFrom = start; ctx.scanTo = end; ctx.scanI = null; ctx.count = null;
+    snap({fn:'fmp', line:'fmp_sig', kind:'call',
+          desc:`调用 <code>find_matching_paren(s, ${start}, ${end})</code>：在 a[${start}..${end}] 里为 a[${start}]='(' 找匹配右括号。`});
+    const bad = (start > end) || a[start] !== '(';
+    snap({fn:'fmp', line:'fmp_2', kind: bad?'invalid':'norm',
+          desc: bad ? `start=${start}、a[${start}]='${a[start]}' —— 起点不是左括号或区间无效，<span class="em">直接返回 -1</span>。`
+                    : `a[${start}]='(' 合法，开始扫描。`});
+    if (bad){ snap({fn:'fmp', line:'fmp_2', kind:'ret', desc:'<span class="em">return -1;</span>'}); return -1; }
+
+    ctx.count = 0;
+    snap({fn:'fmp', line:'fmp_4', kind:'norm', desc:'令 <code>count = 0</code>，准备括号计数。'});
+
+    for (let i = start; i <= end; i++){
+      ctx.scanI = i;
+      snap({fn:'fmp', line:'fmp_5', kind:'loop',
+            desc:`for 循环：i = ${i}（≤ ${end}），考察 a[${i}]='${a[i]}'。`});
+      if (a[i] === '('){
+        ctx.count++;
+        snap({fn:'fmp', line:'fmp_8', kind:'write',
+              desc:`a[${i}]='(' → <span class="gr">count++ ⇒ count = ${ctx.count}</span>`});
+      } else if (a[i] === ')'){
+        ctx.count--;
+        snap({fn:'fmp', line:'fmp_11', kind:'write',
+              desc:`a[${i}]=')' → <span class="gr">count-- ⇒ count = ${ctx.count}</span>`});
+        if (ctx.count === 0){
+          snap({fn:'fmp', line:'fmp_13', kind:'ret',
+                desc:`<span class="gr">count == 0</span>！括号配平 ⇒ <span class="em">return ${i}</span>，找到匹配的右括号。`});
+          ctx.scanI = null; ctx.scanFrom = null; ctx.scanTo = null; ctx.count = null;
+          return i;
+        }
+      } else {
+        snap({fn:'fmp', line:'fmp_9', kind:'norm',
+              desc:`a[${i}]='${a[i]}'：既不是 '(' 也不是 ')'  ⇒ count 保持 ${ctx.count}。`});
+      }
+    }
+    snap({fn:'fmp', line:'fmp_16', kind:'ret', desc:'扫到区间末尾仍未配平 ⇒ <span class="em">return -1;</span>'});
+    ctx.scanI = null; ctx.scanFrom = null; ctx.scanTo = null; ctx.count = null;
+    return -1;
+  }
+
+  /* ---------- get_first_top_element ---------- */
+  function gfte(front, back){
+    ctx.front = front; ctx.back = back;
+    ctx.scanFrom = null; ctx.scanTo = null; ctx.scanI = null; ctx.count = null;
+    snap({fn:'gfte', line:'gfte_sig', kind:'call',
+          desc:`调用 <code>get_first_top_element(s, ${front}, ${back}, first, rest)</code>：把区间 [${front}, ${back}] 切成「第一个顶层元素」和「剩余」。`});
+    const invalid = front > back;
+    snap({fn:'gfte', line:'gfte_2', kind: invalid?'invalid':'norm',
+          desc: invalid ? `front=${front} &gt; back=${back} ⇒ <span class="em">区间无效，没有元素</span>。`
+                        : `front=${front} ≤ back=${back} ⇒ 区间有效，继续判断首字符。`});
+    if (invalid){
+      ctx.f0=-1; ctx.f1=-1; ctx.r0=1; ctx.r1=0;
+      snap({fn:'gfte', line:'gfte_4', kind:'write', desc:'<code>first[0] = -1; first[1] = -1;</code>（无元素）'});
+      snap({fn:'gfte', line:'gfte_5', kind:'write', desc:'<code>rest[0] = 1; rest[1] = 0;</code>（空区间）'});
+      snap({fn:'gfte', line:'gfte_6', kind:'ret',   desc:'<span class="em">return;</span>'});
+      return {f0:-1,f1:-1,r0:1,r1:0,invalid:true};
+    }
+
+    const isP = a[front] === '(';
+    snap({fn:'gfte', line: isP?'gfte_8':'gfte_20', kind: isP?'match':'miss',
+          desc: isP ? `a[${front}] = '(' ⇒ <span class="am">整个括号块作为一个顶层元素</span>，先找匹配右括号。`
+                    : `a[${front}] = '${a[front]}' ≠ '(' ⇒ <span class="gr">普通字符，单个字符就是一个顶层元素</span>。`});
+
+    if (isP){
+      snap({fn:'gfte', line:'gfte_10', kind:'call',
+            desc:`求 <code>match_right = find_matching_paren(s, ${front}, ${back})</code>，为左括号找配对。`});
+      const mr = fmp(front, back);
+      ctx.front = front; ctx.back = back;
+      snap({fn:'gfte', line:'gfte_11', kind: mr===-1?'invalid':'norm',
+            desc: mr===-1 ? '<span class="em">match_right == -1 ⇒ 括号不匹配（未闭合），返回异常状态</span>。'
+                          : `<code>match_right = ${mr}</code> ⇒ 括号合法闭合。`});
+      if (mr === -1){
+        ctx.f0=-1; ctx.f1=-1; ctx.r0=1; ctx.r1=0;
+        snap({fn:'gfte', line:'gfte_13', kind:'write', desc:'<code>first[0] = -1; first[1] = -1;</code>'});
+        snap({fn:'gfte', line:'gfte_14', kind:'write', desc:'<code>rest[0] = 1; rest[1] = 0;</code>'});
+        snap({fn:'gfte', line:'gfte_15', kind:'ret',   desc:'<span class="em">return;</span>'});
+        return {f0:-1,f1:-1,r0:1,r1:0,invalid:true};
+      }
+      ctx.f0 = front + 1; ctx.f1 = mr - 1; ctx.r0 = mr + 1; ctx.r1 = back;
+      snap({fn:'gfte', line:'gfte_17', kind:'write',
+            desc:`<span class="gr"><code>first = [${ctx.f0}, ${ctx.f1}]</code></span> —— 括号内部区间（不含括号本身）。`});
+      snap({fn:'gfte', line:'gfte_18', kind:'write',
+            desc:`<span class="am"><code>rest = [${ctx.r0}, ${ctx.r1}]</code></span> —— 右括号之后的剩余区间` + (ctx.r0 > ctx.r1 ? '（为空）' : '') + '。'});
+      return {f0:ctx.f0, f1:ctx.f1, r0:ctx.r0, r1:ctx.r1, invalid:false};
+    } else {
+      ctx.f0 = front; ctx.f1 = front; ctx.r0 = front + 1; ctx.r1 = back;
+      snap({fn:'gfte', line:'gfte_22', kind:'write',
+            desc:`<span class="gr"><code>first = [${ctx.f0}, ${ctx.f1}]</code></span> —— 就是当前这个字符 '${a[front]}'。`});
+      snap({fn:'gfte', line:'gfte_23', kind:'write',
+            desc:`<span class="am"><code>rest = [${ctx.r0}, ${ctx.r1}]</code></span> —— 去掉首字符后剩下的区间。`});
+      return {f0:ctx.f0, f1:ctx.f1, r0:ctx.r0, r1:ctx.r1, invalid:false};
+    }
+  }
+
+  /* ---------- InitStrToList（递归） ---------- */
+  function its(i, j){
+    const frame = { i, j, temp:null, f0:null, f1:null, r0:null, r1:null, stage:'执行中' };
+    stack.push(frame);
+    ctx.front = i; ctx.back = j;
+    ctx.f0 = null; ctx.f1 = null; ctx.r0 = null; ctx.r1 = null;
+    ctx.scanFrom = null; ctx.scanTo = null; ctx.scanI = null; ctx.count = null;
+
+    snap({fn:'its', line:'its_sig', kind:'call',
+          desc:`<span class="em">进入</span> <code>InitStrToList(a, ${i}, ${j})</code>，栈深 ${stack.length}。`});
+
+    const base = (i > j);
+    snap({fn:'its', line:'its_2', kind: base?'base':'norm',
+          desc: base ? `i=${i} &gt; j=${j} ⇒ <span class="em">区间为空</span>` : `i=${i} ≤ j=${j} ⇒ 区间非空，要建结点。`});
+    if (base){
+      snap({fn:'its', line:'its_3', kind:'ret', desc:'<span class="em">return NULL;</span>（空表）'});
+      frame.stage = '返回 NULL';
+      stack.pop();
+      return null;
+    }
+
+    snap({fn:'its', line:'its_4', kind:'norm', desc:'声明 <code>int f[2], r[2];</code> 用来接收切分结果。'});
+
+    const tn = add('LIST', null);
+    frame.temp = tn.id;
+    snap({fn:'its', line:'its_5', kind:'new', hl:[tn.id],
+          desc:`<span class="am">malloc</span> 出一个头尾链表结点 <code>temp</code>（内部编号 ${tn.id}）。`});
+    snap({fn:'its', line:'its_6', kind:'norm', hl:[tn.id], desc:'<code>temp->tag = LIST;</code>'});
+    snap({fn:'its', line:'its_7', kind:'norm', hl:[tn.id], desc:'<code>head = NULL;</code> 先占位。'});
+
+    snap({fn:'its', line:'its_8', kind:'call', hl:[tn.id],
+          desc:`调用 <code>get_first_top_element(a, ${i}, ${j}, f, r)</code> 切分当前区间。`});
+    const cut = gfte(i, j);
+    ctx.front = i; ctx.back = j;
+    ctx.f0 = cut.f0; ctx.f1 = cut.f1; ctx.r0 = cut.r0; ctx.r1 = cut.r1;
+    frame.f0 = cut.f0; frame.f1 = cut.f1; frame.r0 = cut.r0; frame.r1 = cut.r1;
+    snap({fn:'its', line:'its_8', kind:'ok', hl:[tn.id],
+          desc:`切分完成：<span class="gr">first = [${cut.f0}, ${cut.f1}]</span>，<span class="am">rest = [${cut.r0}, ${cut.r1}]</span>。`});
+
+    const isSingle = (cut.f0 === cut.f1);
+    snap({fn:'its', line:'its_9', kind: isSingle?'match':'miss', hl:[tn.id],
+          desc: isSingle
+            ? `f[0]=${cut.f0} <span class="gr">==</span> f[1]=${cut.f1} ⇒ <span class="gr">single 分支</span>：head 直接做成原子。`
+            : `f[0]=${cut.f0} <span class="em">!=</span> f[1]=${cut.f1} ⇒ <span class="pu">multi 分支</span>：head 要做成一个子表。`});
+
+    let headId;
+    if (isSingle){
+      snap({fn:'its', line:'its_10', kind:'norm', hl:[tn.id], desc:'进入 <code>if (f[0]==f[1])</code> 分支。'});
+      const okIdx = (cut.f0 >= 0 && cut.f0 < N);
+      const at = add('ATOM', okIdx ? (a[cut.f0] - '0') : null);
+      snap({fn:'its', line:'its_11', kind:'new', hl:[at.id], desc:'<span class="am">malloc</span> 分配 head 结点。'});
+      if (okIdx){
+        snap({fn:'its', line:'its_12', kind:'new', hl:[at.id],
+              desc:`<code>InitTableAtom(&amp;head, '${a[cut.f0]}' - '0' = ${a[cut.f0]-'0'})</code> ⇒ <span class="gr">head 成为原子「${a[cut.f0]}」</span>。`});
+      } else {
+        snap({fn:'its', line:'its_12', kind:'invalid', hl:[at.id],
+          desc:`<span class="em">⚠ 发现原代码缺陷：</span>括号未闭合时 <code>first = [${cut.f0}, ${cut.f1}]</code>，而 <code>f[0]==f[1]</code>（都是 -1）竟然为真，于是走进原子分支去读 <code>a[-1]</code> —— <span class="em">数组越界！</span>
+                真实 C 程序这里读到的是数组外的内存（未定义行为）。动画用 <code>?</code> 表示这个非法原子，说明缺少「first 非法」的守卫判断。`});
+      }
+      headId = at.id;
+    } else {
+      snap({fn:'its', line:'its_14', kind:'norm', hl:[tn.id], desc:'进入 <code>else</code> 分支：把 <code>[${cut.f0}, ${cut.f1}]</code> 内的字符做成一条子表。'});
+      const h = add('LIST', null); headId = h.id;
+      snap({fn:'its', line:'its_16', kind:'new', hl:[h.id], desc:'<span class="am">malloc</span> 分配 head（子表头）结点。'});
+      snap({fn:'its', line:'its_17', kind:'norm', hl:[h.id], desc:'<code>head->tag = LIST;</code>'});
+      snap({fn:'its', line:'its_18', kind:'norm', hl:[h.id], desc:'<code>headd = head;</code> —— headd 是尾插游标。'});
+      const nd = add('ATOM', a[cut.f0] - '0');
+      snap({fn:'its', line:'its_19', kind:'new', hl:[nd.id], desc:'<span class="am">malloc</span> 子表第 1 个结点 nd。'});
+      snap({fn:'its', line:'its_20', kind:'new', hl:[nd.id],
+            desc:`<code>InitTableAtom(&amp;nd, '${a[cut.f0]}' - '0' = ${a[cut.f0]-'0'})</code>`});
+      get(h.id).hp = nd.id;
+      snap({fn:'its', line:'its_21', kind:'link', hl:[h.id, nd.id], desc:'<code>headd->ptr.hp = nd;</code> —— <span class="pu">子表头挂上第一个原子</span>。'});
+      get(h.id).tp = null;
+      snap({fn:'its', line:'its_22', kind:'norm', hl:[h.id], desc:'<code>headd->ptr.tp = NULL;</code>'});
+
+      let headd = h.id;
+      for (let k = cut.f0 + 1; k <= cut.f1; k++){
+        snap({fn:'its', line:'its_23', kind:'loop', hl:[headd],
+              desc:`for：k = ${k}（≤ ${cut.f1}），把字符 '${a[k]}' 挂到子表尾部。`});
+        const li = add('LIST', null);
+        snap({fn:'its', line:'its_25', kind:'new', hl:[li.id], desc:'<span class="am">malloc</span> 新子表结点 li。'});
+        snap({fn:'its', line:'its_26', kind:'norm', hl:[li.id], desc:'<code>li->tag = LIST;</code>'});
+        const ndd = add('ATOM', a[k] - '0');
+        snap({fn:'its', line:'its_27', kind:'new', hl:[ndd.id], desc:'<span class="am">malloc</span> 原子结点 ndd。'});
+        snap({fn:'its', line:'its_28', kind:'new', hl:[ndd.id],
+              desc:`<code>ndd->tag = ATOM; ndd->data = '${a[k]}' - '0' = ${a[k]-'0'};</code>`});
+        get(li.id).hp = ndd.id; get(li.id).tp = null;
+        snap({fn:'its', line:'its_29', kind:'link', hl:[li.id, ndd.id], desc:'<code>li->ptr.hp = ndd; li->ptr.tp = NULL;</code>'});
+        get(headd).tp = li.id;
+        snap({fn:'its', line:'its_30', kind:'link', hl:[headd, li.id],
+              desc:`<code>headd->ptr.tp = li; headd = li;</code> ⇒ <span class="pu">尾插完成，headd 前移</span>。`});
+        headd = li.id;
+      }
+    }
+
+    get(tn.id).hp = headId;
+    snap({fn:'its', line:'its_33', kind:'link', hl:[tn.id, headId],
+          desc:'<code>temp->ptr.hp = head;</code> ⇒ <span class="pu">第一个顶层元素挂好了</span>。'});
+
+    snap({fn:'its', line:'its_34', kind:'call', hl:[tn.id],
+          desc:`递归：<code>temp->ptr.tp = InitStrToList(a, ${cut.r0}, ${cut.r1})</code> —— 处理剩余区间。`});
+    const tail = its(cut.r0, cut.r1);
+    get(tn.id).tp = tail;
+    ctx.front = i; ctx.back = j;
+    ctx.f0 = cut.f0; ctx.f1 = cut.f1; ctx.r0 = cut.r0; ctx.r1 = cut.r1;
+    ctx.scanFrom = null; ctx.scanTo = null; ctx.scanI = null; ctx.count = null;
+    snap({fn:'its', line:'its_34', kind:'link', hl: tail ? [tn.id, tail] : [tn.id],
+          desc: tail ? `递归返回 ${tail} ⇒ <code>temp->ptr.tp</code> 指向它，<span class="pu">尾部接上</span>。`
+                     : '递归返回 <code>NULL</code> ⇒ <code>temp->ptr.tp = NULL</code>（到尾了）。'});
+
+    snap({fn:'its', line:'its_35', kind:'ret', hl:[tn.id], desc:`<span class="em">return temp</span>（${tn.id}）给上一层。`});
+    frame.stage = '完成';
+    stack.pop();
+    return tn.id;
+  }
+
+  root = its(0, N - 1);
+  snap({fn:'its', line:'its_35', kind:'done', hl: root ? [root] : [],
+        desc:`<span class="gr">全部完成！</span>根结点 = ${root}，广义表头尾链表构造结束。`});
+
+  return { steps, nodes, root };
+}
+
+/* ============================================================
+   布局：hp 向下、tp 向右（子结点优先，避免交叉）
+============================================================ */
+const COL_W = 96, ROW_H = 78, PAD = 28;
+const LW = 76, LH = 46, AW = 44, AH = 44;
+
+function computeLayout(nodes, rootId){
+  const map = {}; nodes.forEach(n => map[n.id] = n);
+  const pos = {};
+  function subW(id){
+    if (id == null || !map[id]) return 0;
+    const n = map[id];
+    if (n.type === 'ATOM') return 1;
+    return (n.hp != null && map[n.hp]) ? chainW(n.hp) : 1;
+  }
+  function chainW(id){
+    let w = 0;
+    while (id != null && map[id]){ w += subW(id); id = map[id].tp; }
+    return w;
+  }
+  function placeChain(id, x, y){
+    let cx = x;
+    while (id != null && map[id]){
+      pos[id] = { x:cx, y };
+      const n = map[id];
+      if (n.type === 'LIST' && n.hp != null && map[n.hp]) placeChain(n.hp, cx, y + 1);
+      cx += subW(id);
+      id = n.tp;
+    }
+    return cx;
+  }
+  placeChain(rootId, 0, 0);
+  let maxX = 0, maxY = 0;
+  Object.keys(pos).forEach(k => { if (pos[k].x > maxX) maxX = pos[k].x; if (pos[k].y > maxY) maxY = pos[k].y; });
+  return { pos, cols: maxX + 1, rows: maxY + 1, map };
+}
+
+function boxOf(p, type){
+  const cx = PAD + p.x * COL_W + COL_W / 2;
+  const cy = PAD + p.y * ROW_H + ROW_H / 2;
+  const w = type === 'ATOM' ? AW : LW, h = type === 'ATOM' ? AH : LH;
+  return { cx, cy, w, h, l:cx-w/2, r:cx+w/2, t:cy-h/2, b:cy+h/2 };
+}
+function hpAnchor(b){ return { x: b.cx - b.w/4, y: b.b }; }        // 左半格下方
+function tpAnchor(b){ return { x: b.r, y: b.cy }; }                 // 右半格右侧
+function inAnchor(b){ return { x: b.cx, y: b.t - 16 }; }            // 上方（避开结点标签）
+function inLeft(b){   return { x: b.l - 6, y: b.cy  }; }            // 左侧中点
+
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderTree(nodes, layout, hl){
+  const map = {}; nodes.forEach(n => map[n.id] = n);
+  const hlSet = new Set(hl || []);
+  const W = PAD * 2 + Math.max(1, layout.cols) * COL_W;
+  const H = PAD * 2 + Math.max(1, layout.rows) * ROW_H;
+  let g = '';
+
+  // 连线
+  nodes.forEach(n => {
+    const p = layout.pos[n.id]; if (!p) return;
+    const b = boxOf(p, n.type);
+    const hot = hlSet.has(n.id);
+    const stroke = hot ? '#d97706' : '#c3cad6';
+    const sw = hot ? 2.2 : 1.6;
+
+    if (n.hp != null && map[n.hp] && layout.pos[n.hp]){
+      const t = boxOf(layout.pos[n.hp], map[n.hp].type);
+      const a1 = hpAnchor(b), a2 = inAnchor(t);
+      const hot2 = hot || hlSet.has(n.hp);
+      g += `<path d="M${a1.x} ${a1.y} C${a1.x} ${a1.y+22} ${a2.x} ${a2.y-22} ${a2.x} ${a2.y}" fill="none" stroke="${hot2?'#d97706':'#c3cad6'}" stroke-width="${hot2?2.2:1.6}" marker-end="url(#arw)"/>`;
+    }
+    if (n.tp != null && map[n.tp] && layout.pos[n.tp]){
+      const t = boxOf(layout.pos[n.tp], map[n.tp].type);
+      const a1 = tpAnchor(b), a2 = inLeft(t);
+      const hot2 = hot || hlSet.has(n.tp);
+      g += `<path d="M${a1.x} ${a1.y} L${a2.x} ${a2.y}" fill="none" stroke="${hot2?'#d97706':'#c3cad6'}" stroke-width="${hot2?2.2:1.6}" marker-end="url(#arw)"/>`;
+    }
+  });
+
+  // 结点
+  nodes.forEach(n => {
+    const p = layout.pos[n.id]; if (!p) return;
+    const b = boxOf(p, n.type);
+    const isNew = hlSet.has(n.id);
+    if (n.type === 'ATOM'){
+      const isBad = (n.value === null);
+      const f = isBad ? '#e11d48' : (isNew ? '#d97706' : '#0f9d58');
+      const bf = isBad ? '#ffeef2' : (isNew ? '#fff5e6' : '#e9f7ef');
+      const st2 = isBad ? '#e11d48' : (isNew ? '#d97706' : '#0f9d58');
+      g += `<g class="${isNew?'node-new':''}">
+        <rect x="${b.l}" y="${b.t}" width="${b.w}" height="${b.h}" rx="9"
+          fill="${bf}" stroke="${st2}" stroke-width="2.2" ${isBad?'stroke-dasharray="5 3"':''}/>
+        <text x="${b.cx}" y="${b.cy+6}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="19" font-weight="800" fill="${f}">${isBad ? '?' : n.value}</text>
+        <text x="${b.cx}" y="${b.t-5}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="9.5" fill="${isBad?'#e11d48':'#98a2b3'}">${isBad ? '越界!' : 'ATOM'}</text>
+      </g>`;
+    } else {
+      g += `<g class="${isNew?'node-new':''}">
+        <rect x="${b.l}" y="${b.t}" width="${b.w}" height="${b.h}" rx="7"
+          fill="${isNew?'#fff5e6':'#ffffff'}" stroke="${isNew?'#d97706':'#2563eb'}" stroke-width="2.2"/>
+        <line x1="${b.cx}" y1="${b.t}" x2="${b.cx}" y2="${b.b}" stroke="${isNew?'#e6b877':'#d3e0ff'}" stroke-width="1.4"/>
+        <text x="${b.cx-b.w/4}" y="${b.cy+4}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="11.5" font-weight="700" fill="${isNew?'#d97706':'#2563eb'}">hp</text>
+        <text x="${b.cx+b.w/4}" y="${b.cy+4}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="11.5" font-weight="700" fill="${isNew?'#d97706':'#2563eb'}">tp</text>
+        <text x="${b.cx}" y="${b.t-5}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="9.5" fill="#98a2b3">LIST ${n.id}</text>
+      </g>`;
+    }
+  });
+
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/></marker></defs>${g}</svg>`;
+}
+
+/* ============================================================
+   嵌套表示法（用于结论）
+============================================================ */
+function toNested(nodes, rootId){
+  const map = {}; nodes.forEach(n => map[n.id] = n);
+  function elems(id){
+    const out = [];
+    while (id != null && map[id]){ const n = map[id]; out.push(elem(n.hp)); id = n.tp; }
+    return out;
+  }
+  function elem(h){
+    if (h == null) return 'ε';
+    const n = map[h];
+    if (n.type === 'ATOM') return n.value === null ? '?' : String(n.value);
+    return '(' + elems(h).join(' ') + ')';
+  }
+  if (rootId == null) return '()';
+  return '(' + elems(rootId).join(' ') + ')';
+}
+
+/* ============================================================
+   渲染
+============================================================ */
+let cur = 0, steps = [], playing = false, speed = 1, timer = null, caseIdx = 0;
+let LAYOUT = null, SIM = null, RES = null;
+const $ = id => document.getElementById(id);
+
+/* 代码面板构建 */
+const RARE = CODE_LINES.map(l => !!l.rare);
+function buildCode(){
+  let html = '';
+  let fnIdx = 0;
+  for (let k = 0; k < CODE_LINES.length; k++){
+    while (fnIdx < FUNCS.length - 1 && k >= FUNCS[fnIdx + 1].from) fnIdx++;
+    if (k === FUNCS[fnIdx].from){
+      html += `<div class="fnname" data-fn="${fnIdx}">${FUNCS[fnIdx].name}</div>`;
+    }
+    let t = esc(CODE_LINES[k].t);
+    t = t.replace(/(\/\/.*)$/, m => '<span class="cm">' + m + '</span>');
+    if (RARE[k]) t += '<span class="raretag">异常/兜底分支</span>';
+    html += `<span class="ln${RARE[k] ? ' rare' : ''}" id="L${k}">${t}</span>`;
+  }
+  $('codeBox').innerHTML = html;
+}
+buildCode();
+
+function highlightIdxs(id){
+  const r = [];
+  for (let k = 0; k < CODE_LINES.length; k++) if (CODE_LINES[k].ids.includes(id)) r.push(k);
+  // 最"专指"的行排在最前（ids 个数少的优先），用于「当前行」显示与滚动定位
+  return r.map(k => [k, CODE_LINES[k].ids.length]).sort((a, b) => a[1] - b[1]).map(p => p[0]);
+}
+function lineCls(kind){
+  if (kind === 'new') return 'onn';
+  if (kind === 'write' || kind === 'ok' || kind === 'match' || kind === 'done') return 'onw';
+  if (kind === 'link' || kind === 'loop') return 'onl';
+  if (kind === 'ret' || kind === 'base' || kind === 'invalid' || kind === 'miss') return 'onr';
+  return 'on';
+}
+function curlineCls(kind){
+  if (kind === 'new') return 'k-new';
+  if (kind === 'write' || kind === 'ok' || kind === 'match' || kind === 'done') return 'k-write';
+  if (kind === 'link' || kind === 'loop') return 'k-link';
+  if (kind === 'ret' || kind === 'base' || kind === 'invalid' || kind === 'miss') return 'k-ret';
+  return '';
+}
+const FN_LABEL = { fmp:'find_matching_paren', gfte:'get_first_top_element', its:'InitStrToList' };
+
+function render(){
+  const st = steps[cur]; if (!st) return;
+  const str = CASES[caseIdx].s, N = str.length;
+
+  /* --- 左：当前行 --- */
+  $('curline').className = 'curline ' + curlineCls(st.kind);
+  $('curline').textContent = (CODE_LINES[highlightIdxs(st.line)[0]] || {}).t || st.line;
+  $('why').innerHTML = st.desc;
+  $('fnBadge').textContent = FN_LABEL[st.fn] || st.fn;
+
+  /* --- 代码高亮 --- */
+  const idxs = highlightIdxs(st.line);
+  const cls = lineCls(st.kind);
+  document.querySelectorAll('#codeBox .ln').forEach((el, k) => el.className = 'ln' + (RARE[k] ? ' rare' : ''));
+  idxs.forEach(k => { const el = $('L' + k); if (el) el.className = 'ln ' + cls; });
+  if (idxs.length){
+    const el = $('L' + idxs[0]), box = $('codeBox');
+    if (el && box){
+      const top = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2;
+      box.scrollTop = Math.max(0, top);
+    }
+  }
+  const fi = idxs.length ? (idxs[0] < FUNCS[1].from ? 0 : (idxs[0] < FUNCS[2].from ? 1 : 2)) : -1;
+  document.querySelectorAll('#codeBox .fnname').forEach((el, i) => el.classList.toggle('act', i === fi));
+
+  /* --- 箭头 --- */
+  const ag = $('arrow'); ag.className = 'arrow';
+  let glyph = '→', label = '执行';
+  if (st.kind === 'call'){ glyph = '↓'; label = '进入函数'; ag.classList.add('hot'); }
+  else if (st.kind === 'new'){ glyph = '＋'; label = 'malloc 新结点'; ag.classList.add('hotn'); }
+  else if (st.kind === 'link'){ glyph = '⇥'; label = '挂链'; ag.classList.add('hotl'); }
+  else if (st.kind === 'ret'){ glyph = '↑'; label = '返回'; ag.classList.add('hotr'); }
+  else if (st.kind === 'loop'){ glyph = '↻'; label = '循环'; ag.classList.add('hotl'); }
+  else if (st.kind === 'match' || st.kind === 'ok'){ glyph = '✓'; label = '满足'; ag.classList.add('hot'); }
+  else if (st.kind === 'miss' || st.kind === 'invalid'){ glyph = '✕'; label = '不满足'; ag.classList.add('hotr'); }
+  else if (st.kind === 'base'){ glyph = '■'; label = '递归终止'; ag.classList.add('hotr'); }
+  else if (st.kind === 'write'){ glyph = '='; label = '赋值'; ag.classList.add('hot'); }
+  else if (st.kind === 'done'){ glyph = '★'; label = '完成'; ag.classList.add('hot'); }
+  $('arrowGlyph').textContent = glyph; $('arrowLab').textContent = label;
+
+  /* --- 字符串区间 --- */
+  const c = st.ctx;
+  $('strVal').innerHTML = str.split('').map((ch, k) => {
+    const proc = (c.back != null && k < c.front);
+    return `<span style="color:${proc ? '#a9b4c6' : '#1d4fd7'}">${ch}</span>`;
+  }).join('');
+  $('strMeta').textContent = 'len = ' + N;
+
+  const scanning = (c.scanFrom != null);
+  let sh = '<div class="strrow">';
+  for (let k = 0; k < N; k++){
+    let cl = 'sc', mk = '';
+    if (scanning){
+      if (k >= c.scanFrom && k <= c.scanTo) cl += ' scan';
+      if (c.scanI === k) cl += ' cur';
+    } else if (c.front != null){
+      if (k >= c.front && k <= c.back){
+        if (c.f0 != null && c.f0 <= c.f1 && k >= c.f0 && k <= c.f1) cl += ' first';
+        else if (c.r0 != null && c.r0 <= c.r1 && k >= c.r0 && k <= c.r1) cl += ' rest';
+        else cl += ' inrange';
+      }
+      if (k === c.front) mk = '<span class="mk f">[</span>';
+      else if (k === c.back) mk = '<span class="mk b">]</span>';
+    }
+    if (c.scanI === k) mk = '<span class="mk i">i</span>';
+    sh += `<div class="sbox"><div class="${cl}">${str[k]}</div><div class="si">${k}</div><div class="mk">${mk}</div></div>`;
+  }
+  sh += '</div>';
+  $('strBlock').innerHTML = sh;
+
+  let pills = '';
+  if (scanning){
+    pills += `<span class="pill b">扫描区间 <b>[${c.scanFrom}, ${c.scanTo}]</b></span>`;
+    pills += `<span class="pill r">当前 i = <b>${c.scanI == null ? '—' : c.scanI}</b></span>`;
+    pills += `<span class="pill am">count = <b>${c.count == null ? '—' : c.count}</b></span>`;
+  } else if (c.front != null){
+    pills += `<span class="pill b">区间 <b>[${c.front}, ${c.back}]</b></span>`;
+    if (c.f0 != null){
+      const bad = (c.f0 < 0);
+      pills += `<span class="pill ${bad ? 'r' : 'g'}">first <b>[${c.f0}, ${c.f1}]</b>${bad ? ' 非法!' : ''}</span>`;
+    }
+    if (c.r0 != null) pills += `<span class="pill am">rest <b>[${c.r0}, ${c.r1}]</b>${c.r0 > c.r1 ? ' 空' : ''}</span>`;
+  }
+  $('strMetaPills').innerHTML = pills;
+
+  /* --- 递归栈 --- */
+  let fh = '';
+  if (!st.stack.length){ fh = '<div style="font-size:12px;color:#98a2b3;">（栈已空）</div>'; }
+  for (let k = st.stack.length - 1; k >= 0; k--){
+    const f = st.stack[k];
+    const isTop = k === st.stack.length - 1;
+    const meta = `temp=${f.temp || '—'}` +
+      (f.f0 != null ? ` · first=[${f.f0},${f.f1}] rest=[${f.r0},${f.r1}]` : ' · 尚未切分');
+    fh += `<div class="frame ${isTop ? 'cur' : 'done'}">
+      <span class="fid">InitStrToList(a, ${f.i}, ${f.j})</span>
+      <span class="fmeta">${meta}</span>
+      ${isTop ? '<span class="curtag">栈顶</span>' : ''}
+    </div>`;
+  }
+  $('frames').innerHTML = fh;
+
+  /* --- 树 --- */
+  $('treeWrap').innerHTML = st.nodes.length
+    ? renderTree(st.nodes, LAYOUT, st.hl)
+    : '<div style="padding:22px;text-align:center;color:#98a2b3;font-size:12.5px;">还没有任何结点</div>';
+
+  /* --- 进度 --- */
+  $('barFill').style.width = ((cur + 1) / steps.length * 100) + '%';
+
+  /* --- 结论 --- */
+  const v = $('verdict');
+  if (st.kind === 'done'){
+    v.className = 'verdict';
+    v.innerHTML = `✓ 构造完成：输入 <code>${str}</code> → 广义表 <code>${toNested(SIM.nodes, SIM.root)}</code>。
+      头尾链表共 ${SIM.nodes.filter(n=>n.type==='LIST').length} 个 LIST 结点、${SIM.nodes.filter(n=>n.type==='ATOM').length} 个 ATOM 结点。`;
+  } else {
+    v.className = 'verdict warn';
+    v.innerHTML = `思路核心：<code>temp->hp</code> 挂「第一个顶层元素」，<code>temp->tp</code> 递归挂「剩余区间」；遇到 <code>(</code> 用 <code>find_matching_paren</code> 定出括号内部区间，再把内部做成一条子表。`;
+  }
+
+  $('btnPrev').disabled = cur <= 0;
+  $('btnNext').disabled = cur >= steps.length - 1;
+}
+
+/* ============================================================
+   播放控制
+============================================================ */
+function go(d){ cur = Math.max(0, Math.min(steps.length - 1, cur + d)); render(); }
+function play(){
+  if (playing){ pause(); return; }
+  if (cur >= steps.length - 1){ cur = 0; render(); }
+  playing = true; $('btnPlay').textContent = '⏸ 暂停';
+  timer = setInterval(() => { if (cur >= steps.length - 1){ pause(); return; } go(1); }, 780 / speed);
+}
+function pause(){ playing = false; $('btnPlay').textContent = '▶ 播放'; clearInterval(timer); }
+
+function loadCase(idx){
+  caseIdx = idx; pause();
+  const src = CASES[idx].s;
+  SIM = run(src, false);                 // 静默跑一遍拿最终结构
+  LAYOUT = computeLayout(SIM.nodes, SIM.root);
+  RES = run(src, true);                  // 正式跑，产生时间线
+  steps = RES.steps;
+  cur = 0; render();
+  document.querySelectorAll('#cases button').forEach((b, i) => b.classList.toggle('on', i === idx));
+}
+
+/* ============================================================
+   初始化
+============================================================ */
+const caseBox = $('cases');
+CASES.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.textContent = c.s; b.title = c.note;
+  b.onclick = () => loadCase(i);
+  caseBox.appendChild(b);
+});
+$('btnPlay').onclick = play;
+$('btnPrev').onclick = () => { pause(); go(-1); };
+$('btnNext').onclick = () => { pause(); go(1); };
+$('btnReset').onclick = () => { pause(); cur = 0; render(); };
+document.querySelectorAll('#speedSeg button').forEach(b => {
+  b.onclick = () => {
+    speed = parseFloat(b.dataset.sp);
+    document.querySelectorAll('#speedSeg button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    if (playing){ pause(); play(); }
+  };
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight'){ pause(); go(1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft'){ pause(); go(-1); e.preventDefault(); }
+  else if (e.key === ' '){ play(); e.preventDefault(); }
+  else if (e.key === 'r' || e.key === 'R'){ pause(); cur = 0; render(); }
+});
+loadCase(0);
+
+/* 调试钩子（供自动化截图/验证使用，不影响交互） */
+window.__dbg = {
+  setCase: i => loadCase(i),
+  len: () => steps.length,
+  cur: () => cur,
+  line: () => steps[cur].line,
+  findLine: re => { const r = new RegExp(re); for (let k = 0; k < steps.length; k++) if (r.test(steps[k].line)) return k; return -1; },
+  goto: n => { pause(); cur = Math.max(0, Math.min(steps.length - 1, n)); render(); return cur; }
+};
+
+/* ============================================================
+   自检（供验证脚本读取）
+============================================================ */
+(function selfCheck(){
+  const bad = [];
+  // 参考实现：严格照抄用户 C 代码语义
+  function refFind(s, start, end){
+    if (start > end || s[start] !== '(') return -1;
+    let count = 0;
+    for (let i = start; i <= end; i++){
+      if (s[i] === '(') count++;
+      else if (s[i] === ')' && --count === 0) return i;
+    }
+    return -1;
+  }
+  function refSplit(s, front, back){
+    if (front > back) return { f:[-1,-1], r:[1,0], bad:true };
+    if (s[front] === '('){
+      const m = refFind(s, front, back);
+      if (m === -1) return { f:[-1,-1], r:[1,0], bad:true };
+      return { f:[front+1, m-1], r:[m+1, back], bad:false };
+    }
+    return { f:[front, front], r:[front+1, back], bad:false };
+  }
+  /* 参考实现：严格照抄用户 C 代码语义，产出「id + map」同构结构 */
+  let rid = 0;
+  const rnodes = [];
+  const map2 = {};
+  function rNew(type, value){
+    const n = { id:'r' + (rid++), type, value:(value === undefined ? null : value), hp:null, tp:null };
+    rnodes.push(n); map2[n.id] = n; return n.id;
+  }
+  function rBuild(s, i, j){
+    if (i > j) return null;
+    const { f, r } = refSplit(s, i, j);
+    const atomOf = idx => rNew('ATOM', (idx >= 0 && idx < s.length) ? (s[idx] - '0') : null);
+    const t = rNew('LIST');
+    if (f[0] === f[1]){ map2[t].hp = atomOf(f[0]); }
+    else {
+      const h = rNew('LIST');
+      map2[h].hp = atomOf(f[0]);
+      let hd = h;
+      for (let k = f[0]+1; k <= f[1]; k++){
+        const li = rNew('LIST');
+        map2[li].hp = atomOf(k);
+        map2[hd].tp = li; hd = li;
+      }
+      map2[t].hp = h;
+    }
+    map2[t].tp = rBuild(s, r[0], r[1]);
+    return t;
+  }
+  function toMap(nodes){ const m = {}; nodes.forEach(n => m[n.id] = n); return m; }
+  function shape(map, id){
+    if (id == null) return '∅';
+    const n = map[id];
+    if (!n) return '∅';
+    if (n.type === 'ATOM') return n.value === null ? '?' : String(n.value);
+    return '(' + shape(map, n.hp) + '|' + shape(map, n.tp) + ')';
+  }
+
+  const out = [];
+  CASES.forEach((c, ci) => {
+    const sim = run(c.s, false);
+    const got = shape(toMap(sim.nodes), sim.root);
+
+    rid = 0; rnodes.length = 0;
+    for (const k in map2) delete map2[k];
+    const rootR = rBuild(c.s, 0, c.s.length - 1);
+    const exp = shape(toMap(rnodes), rootR);
+
+    out.push(c.s + ' → ' + toNested(sim.nodes, sim.root));
+    if (got !== exp) bad.push(`用例${ci}(${c.s}) 结构不符\n  got ${got}\n  exp ${exp}`);
+    const st = run(c.s, true);
+    const NEED = ['fn','line','kind','desc','nodes','stack','ctx'];
+    st.steps.forEach((s, si) => NEED.forEach(k => { if (!(k in s)) bad.push(`用例${ci} 第${si}步 缺 ${k}`); }));
+  });
+  window.__report = { bad, out };
+  if (bad.length) console.error('[自检未通过]\n' + bad.join('\n'));
+  else console.log('[自检通过] 结构完全正确');
+})();
+</script>
+</body>
+</html>

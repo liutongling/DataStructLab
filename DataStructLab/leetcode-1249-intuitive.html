@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LeetCode 1249 · 移除无效的括号 · 思路直观演示</title>
+<style>
+  :root{
+    --bg:#f4f6fb;
+    --panel:#fff;
+    --line:#dfe4f0;
+    --line2:#edf0f8;
+    --text:#161c2e;
+    --text2:#5a6580;
+    --text3:#98a1b8;
+    --blue:#2563eb;
+    --blue-bg:#e8f0fe;
+    --blue-line:#a8c6fa;
+    --red:#e11d48;
+    --red-bg:#ffe4ea;
+    --red-line:#f9a8bb;
+    --green:#059669;
+    --green-bg:#d5f7e6;
+    --green-line:#86dfb4;
+    --amber:#c2760a;
+    --amber-bg:#fef3c7;
+    --amber-line:#f5cf6b;
+    --purple:#7c3aed;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+    --shadow:0 1px 2px rgba(16,24,48,.05),0 10px 28px -14px rgba(16,24,48,.2);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1560px;margin:0 auto;padding:14px 18px 22px;display:flex;flex-direction:column;gap:12px}
+
+  /* ---------- 顶栏 ---------- */
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .h-l{display:flex;align-items:center;gap:11px}
+  .badge{font-family:var(--mono);font-size:11px;font-weight:700;background:var(--blue);color:#fff;padding:3px 8px;border-radius:6px}
+  .h-l h1{font-size:17px;font-weight:700;letter-spacing:-.2px}
+  .h-l .cn{font-family:var(--mono);font-size:12px;color:var(--text2);background:#fff;border:1px solid var(--line);padding:3px 9px;border-radius:7px}
+  .h-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--text);
+    padding:7px 13px;border-radius:9px;font-size:13px;transition:.15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  button:hover{border-color:#bcc7de;box-shadow:0 2px 9px -5px rgba(16,24,48,.35)}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.4;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+  button.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  button.pri:hover{background:#1c4fd6;border-color:#1c4fd6}
+  .seg{display:flex;border:1px solid var(--line);background:#fff;border-radius:9px;overflow:hidden}
+  .seg button{border:none;border-radius:0;padding:7px 12px;font-family:var(--mono);font-size:12px;color:var(--text2)}
+  .seg button.on{background:var(--blue-bg);color:var(--blue);font-weight:700}
+  .vsep{width:1px;height:22px;background:var(--line)}
+  .kbd{font-family:var(--mono);font-size:10.5px;color:var(--text3)}
+  kbd{font-family:var(--mono);font-size:10px;background:#eef1f8;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 5px;color:var(--text2)}
+
+  /* ---------- 进度 ---------- */
+  .track{background:#e9edf7;height:4px;border-radius:3px;overflow:hidden}
+  .track i{display:block;height:100%;background:linear-gradient(90deg,#7baaf7,#2563eb);transition:width .2s}
+  .trackrow{display:flex;align-items:center;gap:12px}
+  .trackrow .track{flex:1}
+  .trackrow .num{font-family:var(--mono);font-size:11.5px;color:var(--text2);white-space:nowrap}
+  .trackrow .ttl{font-size:12.5px;color:var(--text2);white-space:nowrap;font-weight:600}
+
+  /* ---------- 主对照区 ---------- */
+  .causal{display:grid;grid-template-columns:minmax(420px,1fr) 30px minmax(0,1.35fr);gap:0;align-items:stretch}
+  @media (max-width:1180px){ .causal{grid-template-columns:1fr;gap:12px} .causal .arrow{display:none} }
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+  .ph{padding:9px 15px;border-bottom:1px solid var(--line2);display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(180deg,#fff,#fbfcff)}
+  .ph h2{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:7px}
+  .ph .d{width:7px;height:7px;border-radius:50%;background:var(--blue);flex:0 0 auto}
+  .ph .tag{font-family:var(--mono);font-size:10.5px;color:var(--text3);letter-spacing:.3px}
+  .pb{padding:15px;flex:1;min-height:0}
+
+  .arrow{display:flex;align-items:center;justify-content:center;color:var(--line);position:relative}
+  .arrow .g{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    display:flex;flex-direction:column;align-items:center;gap:4px}
+  .arrow .glyph{width:30px;height:30px;border-radius:50%;background:#fff;border:1.5px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--text3);transition:.25s;font-weight:700}
+  .arrow.hot .glyph{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 5px rgba(37,99,235,.14)}
+  .arrow .lbl{font-family:var(--mono);font-size:9.5px;color:var(--text3);white-space:nowrap;writing-mode:horizontal-tb}
+
+  /* ---------- 左：当前代码行 ---------- */
+  .curline{background:var(--blue-bg);border:1.5px solid var(--blue-line);border-radius:11px;
+    padding:13px 15px;font-family:var(--mono);font-size:16px;line-height:1.5;color:#12203f;
+    display:flex;gap:11px;align-items:flex-start;box-shadow:0 4px 14px -8px rgba(37,99,235,.5);
+    transition:all .25s cubic-bezier(.34,1.2,.64,1)}
+  .curline.warn{background:var(--red-bg);border-color:var(--red-line);box-shadow:0 4px 14px -8px rgba(225,29,72,.5)}
+  .curline.ok{background:var(--green-bg);border-color:var(--green-line);box-shadow:0 4px 14px -8px rgba(5,150,105,.45)}
+  .curline.dim{background:#f5f7fc;border-color:var(--line);box-shadow:none}
+  .curline .ln{font-size:11px;color:var(--text3);font-weight:700;padding-top:3px;flex:0 0 auto;user-select:none}
+  .curline .src{font-weight:600;word-break:break-word}
+  .curline .src em{font-style:normal;background:#fff;border:1px solid var(--blue-line);border-radius:5px;padding:0 5px;color:var(--blue)}
+  .curline.warn .src em{border-color:var(--red-line);color:var(--red)}
+  .curline.ok .src em{border-color:var(--green-line);color:var(--green)}
+
+  .why{margin-top:13px;display:flex;gap:11px}
+  .why .ic{width:26px;height:26px;border-radius:8px;background:var(--blue-bg);color:var(--blue);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;font-family:var(--mono);flex:0 0 auto}
+  .why.warn .ic{background:var(--red-bg);color:var(--red)}
+  .why.ok .ic{background:var(--green-bg);color:var(--green)}
+  .why.dim .ic{background:#eff2f9;color:var(--text3)}
+  .why .tx{font-size:13.4px;line-height:1.72;color:var(--text)}
+  .why .tx b{color:#0b1224}
+  .why .tx code{font-family:var(--mono);font-size:12.3px;background:#eef1f8;padding:1px 5px;border-radius:4px;color:#2a3350}
+
+  .codeline-ref{margin-top:13px;border-top:1px dashed var(--line);padding-top:11px}
+  .codeline-ref .cap{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.4px;margin-bottom:6px}
+  .mini{font-family:var(--mono);font-size:11.4px;line-height:1.65;color:var(--text3);
+    padding:2px 7px;border-radius:5px;border-left:2px solid transparent;white-space:pre;overflow-x:auto}
+  .mini.on{background:var(--blue-bg);color:#12203f;font-weight:700;border-left-color:var(--blue)}
+
+  /* 思路核心对照卡 */
+  .insight{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+  .insight-h{font-size:12.5px;font-weight:800;color:var(--purple);margin-bottom:9px}
+  .cmp{display:flex;flex-direction:column;gap:9px}
+  .cmprow{display:grid;grid-template-columns:66px 128px 1fr;gap:9px;align-items:start;
+    padding:8px 10px;border-radius:9px;border:1.5px solid transparent;transition:.25s}
+  .cmprow .cmpb{font-size:12.2px;line-height:1.5;color:var(--text)}
+  .cmprow .cmpw{font-size:12.1px;line-height:1.62;color:var(--text2)}
+  .cmprow code{font-family:var(--mono);font-size:11.3px;background:#eef1f8;padding:1px 5px;border-radius:4px;color:#2a3350}
+  .cmprow.lit-r{background:var(--red-bg);border-color:var(--red-line)}
+  .cmprow.lit-l{background:var(--blue-bg);border-color:var(--blue-line)}
+  .cmprow.lit-r .cmpb,.cmprow.lit-l .cmpb{font-weight:800}
+  @media (max-width:620px){ .cmprow{grid-template-columns:1fr} }
+  .pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:20px;white-space:nowrap}
+  .pill.r{background:var(--red-bg);color:var(--red);border:1px solid var(--red-line)}
+  .pill.b{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-line)}
+  .insight-f{margin-top:10px;font-size:12.2px;line-height:1.7;color:var(--text2);
+    background:#f8faff;border:1px solid var(--line2);border-radius:9px;padding:9px 11px}
+  .insight-f code{font-family:var(--mono);font-size:11.4px;background:#eef1f8;padding:1px 5px;border-radius:4px}
+  .insight-f b{color:#0b1224}
+
+  /* ---------- 右：状态 ---------- */
+  .state{display:flex;flex-direction:column;gap:14px}
+
+  /* 纸带 + idxt 引线区 */
+  .linkzone{position:relative}
+  .tape{display:flex;gap:5px;padding:2px 0}
+  .cw{display:flex;flex-direction:column;align-items:center;gap:3px;width:46px;flex:0 0 auto}
+  .cw .ix{font-family:var(--mono);font-size:10px;color:var(--text3);font-weight:700}
+  .cw .cell{width:44px;height:44px;border:1.5px solid var(--line);border-radius:10px;background:#fbfcfe;
+    display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:19px;font-weight:700;
+    color:var(--text);position:relative;transition:all .3s cubic-bezier(.34,1.25,.64,1)}
+  .cw .cell.pn{color:var(--blue)}
+  .cw .cell.cur{border-color:var(--blue);background:var(--blue-bg);transform:translateY(-5px) scale(1.06);
+    box-shadow:0 6px 16px -6px rgba(37,99,235,.6)}
+  .cw .cell.cur::before{content:"";position:absolute;bottom:-13px;left:50%;transform:translateX(-50%);
+    border:6px solid transparent;border-top-color:var(--blue)}
+  .cw .cell.dead{border-color:var(--red-line);background:var(--red-bg);color:var(--red);
+    text-decoration:line-through;text-decoration-thickness:2.5px}
+  .cw .cell.dead.anim{animation:shake .45s cubic-bezier(.36,.07,.19,.97)}
+  @keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(3px)}30%,50%,70%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}}
+  .cw .cell.sv{border-color:var(--green-line);background:var(--green-bg);color:#047857}
+  .cw .cell .x{position:absolute;top:-8px;right:-7px;width:19px;height:19px;border-radius:50%;background:var(--red);
+    color:#fff;font-size:11px;font-weight:800;line-height:19px;text-align:center;border:2px solid #fff;
+    text-decoration:none;animation:pop .34s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes pop{from{transform:scale(0) rotate(-90deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+  .cw .fl{font-family:var(--mono);font-size:9.5px;font-weight:800;height:13px;line-height:13px}
+  .cw .fl.r{color:var(--red)} .cw .fl.g{color:var(--green)}
+
+  /* 引线 */
+  .wires{height:26px;position:relative;margin:1px 0}
+  .wires svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+
+  /* idxt 主角卡 */
+  .idxtbox{background:#fbfcff;border:1.5px solid var(--line);border-radius:12px;padding:13px 14px 14px}
+  .idxtbox.active{border-color:var(--blue-line);background:linear-gradient(180deg,#f3f8ff,#fbfcff)}
+  .idxtbox .cap{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;flex-wrap:wrap}
+  .idxtbox .cap .nm{font-family:var(--mono);font-size:12.5px;font-weight:800;color:var(--purple);display:flex;align-items:center;gap:7px}
+  .idxtbox .cap .st{font-family:var(--mono);font-size:11px;color:var(--text2)}
+  .idxtbox .cap .st b{color:var(--red)}
+  .grow{display:flex;gap:5px;align-items:flex-end;overflow-x:auto;padding-bottom:3px}
+  .gcol{display:flex;flex-direction:column;align-items:center;gap:3px;flex:0 0 auto}
+  .gcol .gi{font-family:var(--mono);font-size:9.5px;color:var(--text3);font-weight:700}
+  .gcol .gv{width:30px;height:33px;border:1.5px solid var(--line);border-radius:7px;background:#fff;
+    display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;font-weight:700;
+    color:#aab3c8;transition:all .3s cubic-bezier(.34,1.25,.64,1)}
+  .gcol .gv.z{color:#b9c1d4}
+  .gcol .gv.m1{border-color:var(--red-line);background:var(--red-bg);color:var(--red);
+    box-shadow:0 0 0 3px rgba(225,29,72,.13)}
+  .gcol .gv.m1.anim{animation:boing .5s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes boing{0%{transform:scale(1)}35%{transform:scale(1.32) translateY(-5px)}70%{transform:scale(.94)}100%{transform:scale(1)}}
+  .gcol .gv.ghi{border-color:var(--blue);background:var(--blue-bg);color:var(--blue)}
+
+  /* 其他容器 */
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){ .duo{grid-template-columns:1fr} }
+  .mini-card{background:#fbfcff;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;
+    display:flex;flex-direction:column;min-height:132px;transition:.22s}
+  .mini-card.active{border-color:var(--blue-line);background:linear-gradient(180deg,#f3f8ff,#fbfcff)}
+  .mini-card .cap2{font-family:var(--mono);font-size:11.5px;font-weight:800;color:var(--text2);
+    display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;gap:8px;flex:0 0 auto}
+  .mini-card .cap2 .nm{color:var(--purple)}
+  .stackv{display:flex;flex-direction:column;gap:4px;flex:1;justify-content:flex-end;min-height:0}
+  .stackv .se{margin:auto;font-size:11.5px;color:var(--text3);text-align:center;line-height:1.6}
+  .sitem{height:30px;flex:0 0 auto;border:1.5px solid var(--blue-line);background:var(--blue-bg);border-radius:7px;
+    display:flex;align-items:center;justify-content:center;gap:7px;font-family:var(--mono);font-size:12.5px;
+    font-weight:700;color:var(--blue);animation:drop .3s cubic-bezier(.34,1.3,.64,1)}
+  .sitem small{font-size:9.5px;font-weight:600;opacity:.7}
+  @keyframes drop{from{transform:translateY(-16px) scale(.85);opacity:0}to{transform:none;opacity:1}}
+  .outv{font-family:var(--mono);font-size:14.5px;font-weight:700;color:var(--green);word-break:break-all;
+    flex:1;display:flex;align-items:center;padding:4px 10px;border-radius:7px;
+    background:var(--green-bg);border:1.5px solid var(--green-line)}
+  .outv.empty{color:var(--text3);font-weight:600;background:#f5f7fc;border-color:var(--line);border-style:dashed}
+
+  /* 底部日志 */
+  .logwrap{max-height:150px;overflow:auto;border-radius:9px;border:1px solid var(--line2)}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{position:sticky;top:0;background:#f8faff;font-family:var(--mono);font-size:10.5px;color:var(--text3);
+    font-weight:700;text-align:left;padding:6px 9px;border-bottom:1px solid var(--line2);letter-spacing:.3px;z-index:1}
+  td{padding:5px 9px;border-bottom:1px solid var(--line2);color:var(--text)}
+  td.m{font-family:var(--mono)}
+  tbody tr.now{background:#fff7e6}
+  tbody tr.del td.m:nth-child(4){color:var(--red);font-weight:700}
+  .empty-note{padding:14px 10px;color:var(--text3);font-size:12px;text-align:center}
+
+  /* 阶段导航（小） */
+  .stages{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .stg{padding:5px 11px;border-radius:20px;font-size:11.5px;color:var(--text3);border:1px solid var(--line);background:#fff;white-space:nowrap;transition:.2s}
+  .stg.on{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700;box-shadow:0 3px 10px -4px rgba(37,99,235,.7)}
+  .stg.done{color:var(--green);border-color:var(--green-line);background:var(--green-bg);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="h-l">
+      <span class="badge">1249</span>
+      <h1>移除无效的括号 · 一眼看因果</h1>
+      <span class="cn" id="hCase">s = "lee(t(c)o)de)"</span>
+    </div>
+    <div class="h-r">
+      <div class="seg" id="cases">
+        <button data-i="0" class="on">lee(t(c)o)de)</button>
+        <button data-i="1">a)b(c)d</button>
+        <button data-i="2">))((</button>
+        <button data-i="3">a(b(c)d</button>
+      </div>
+      <div class="vsep"></div>
+      <button id="btnReset">↺</button>
+      <button id="btnPrev">◀ 上一步</button>
+      <button id="btnPlay" class="pri">▶ 播放</button>
+      <button id="btnNext">下一步 ▶</button>
+      <div class="seg" id="spd">
+        <button data-s="0">0.5x</button><button data-s="1" class="on">1x</button><button data-s="2">2x</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 阶段 + 进度 -->
+  <div class="panel" style="padding:11px 15px;display:flex;flex-direction:column;gap:10px">
+    <div class="stages" id="stages"></div>
+    <div class="trackrow">
+      <span class="ttl" id="stepTitle">—</span>
+      <div class="track"><i id="bar" style="width:0%"></i></div>
+      <span class="num" id="stepNum">1 / 1</span>
+      <span class="kbd"><kbd>空格</kbd> 播放 · <kbd>←</kbd><kbd>→</kbd> 单步 · <kbd>R</kbd> 重来</span>
+    </div>
+  </div>
+
+  <!-- ======== 因果对照 ======== -->
+  <div class="causal">
+
+    <!-- 左：正在执行的这一行 -->
+    <div class="panel">
+      <div class="ph">
+        <h2><span class="d"></span>正在执行的这一行</h2>
+        <span class="tag" id="lineNo">line —</span>
+      </div>
+      <div class="pb" style="display:flex;flex-direction:column">
+        <div class="curline" id="curLine">
+          <span class="ln" id="curLineNo">1</span>
+          <span class="src" id="curSrc">准备中…</span>
+        </div>
+
+        <div class="why" id="why">
+          <div class="ic" id="whyIc">?</div>
+          <div class="tx" id="whyTx">—</div>
+        </div>
+
+        <div class="codeline-ref">
+          <div class="cap">完整代码（高亮行 = 当前）</div>
+          <div id="codeMini"></div>
+        </div>
+
+        <!-- 思路核心对照：两种"多余"的确诊时机不同 -->
+        <div class="insight">
+          <div class="insight-h">💡 这题唯一要想明白的事</div>
+          <div class="cmp">
+            <div class="cmprow" id="cmpR">
+              <span class="pill r">右括号</span>
+              <span class="cmpb"><b>当场就能确诊多余</b></span>
+              <span class="cmpw">遇到时栈空 → 左边一个能用的左括号都没有 → 立刻写 <code>idxt[i] = -1</code></span>
+            </div>
+            <div class="cmprow" id="cmpL">
+              <span class="pill b">左括号</span>
+              <span class="cmpb"><b>必须等整串走完</b></span>
+              <span class="cmpw">它出现时右边还有希望，只能<b>先挂进 stack 等</b>；走完还在栈里的，才写 <code>idxt[i] = -1</code></span>
+            </div>
+          </div>
+          <div class="insight-f">
+            所以你代码里为什么需要 <b>两个</b> <code>idxt[i] = -1</code>：一个在遍历中（管右括号），一个在遍历后（管左括号）。
+            第三轮只负责照着 idxt 筛选。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中：箭头 -->
+    <div class="arrow" id="arrow">
+      <div class="g">
+        <div class="glyph" id="arrowGlyph">→</div>
+        <div class="lbl" id="arrowLbl">影响</div>
+      </div>
+    </div>
+
+    <!-- 右：造成的状态变化 -->
+    <div class="panel">
+      <div class="ph">
+        <h2><span class="d" style="background:var(--green)"></span>这行代码造成的状态变化</h2>
+        <span class="tag" id="stateTag">同屏联动</span>
+      </div>
+      <div class="pb state">
+
+        <!-- 字符串 + 引线 -->
+        <div class="linkzone">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;gap:10px;flex-wrap:wrap">
+            <span style="font-family:var(--mono);font-size:11.5px;font-weight:800;color:var(--text2)">字符串 s　<span style="color:var(--text3);font-weight:600">（下方 idxt 用引线连着它）</span></span>
+            <span style="display:flex;gap:12px;font-size:11px;color:var(--text2);flex-wrap:wrap">
+              <span style="display:flex;align-items:center;gap:5px"><i style="width:12px;height:12px;border-radius:3px;background:var(--blue-bg);border:1.5px solid var(--blue-line);display:inline-block"></i>当前读取</span>
+              <span style="display:flex;align-items:center;gap:5px"><i style="width:12px;height:12px;border-radius:3px;background:var(--red-bg);border:1.5px solid var(--red-line);display:inline-block"></i>将被删除</span>
+              <span style="display:flex;align-items:center;gap:5px"><i style="width:12px;height:12px;border-radius:3px;background:var(--green-bg);border:1.5px solid var(--green-line);display:inline-block"></i>已收进答案</span>
+            </span>
+          </div>
+          <div id="tape" class="tape"></div>
+          <div class="wires"><svg id="wireSvg"></svg></div>
+        </div>
+
+        <!-- idxt 主角 -->
+        <div class="idxtbox" id="idxtBox">
+          <div class="cap">
+            <span class="nm">idxt　<span style="color:var(--text3);font-weight:600;font-size:11px">判决表：-1 就是"删掉它"</span></span>
+            <span class="st" id="idxtStat">—</span>
+          </div>
+          <div class="grow" id="idxtGrow"></div>
+        </div>
+
+        <!-- stack + newstr -->
+        <div class="duo">
+          <div class="mini-card" id="stackCard">
+            <div class="cap2"><span class="nm">stack</span><span id="stackN">len = 0</span></div>
+            <div class="stackv" id="stackv"></div>
+          </div>
+          <div class="mini-card" id="outCard">
+            <div class="cap2"><span class="nm">newstr</span><span id="outN">答案</span></div>
+            <div class="outv empty" id="outv">（还没开始拼）</div>
+          </div>
+        </div>
+
+        <!-- 日志 -->
+        <div>
+          <div class="cap2" style="font-family:var(--mono);font-size:11.5px;font-weight:800;color:var(--text2);display:flex;justify-content:space-between;margin-bottom:7px">
+            <span class="nm" style="color:var(--purple)">逐位处理记录</span><span id="logN">0 / 0</span>
+          </div>
+          <div class="logwrap">
+            <table>
+              <thead><tr><th>i</th><th>s[i]</th><th>这行代码做了什么</th><th>idxt[i]</th><th>状态</th></tr></thead>
+              <tbody id="logBody"><tr><td colspan="5" class="empty-note">还没开始读字符串…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   0. 用例
+   ============================================================ */
+const CASES = [
+  { s: "lee(t(c)o)de)", label: "lee(t(c)o)de)" },  // 典型：末尾多余右括号
+  { s: "a)b(c)d",       label: "a)b(c)d" },        // 中间多余右括号
+  { s: "))((",          label: "))((" },            // 全不合法
+  { s: "a(b(c)d",       label: "a(b(c)d" }          // 多余左括号（测第二轮）
+];
+
+/* ============================================================
+   1. 复刻用户代码 + 录制时间线
+   ------------------------------------------------------------
+   用户代码（严格按此复刻）：
+     stack  = []
+     idxt   = [0]*len(s)
+     newstr = ''
+     for i in range(len(s)):
+         if s[i] == "(":
+             stack.append(i)
+         if s[i] == ")":
+             if len(stack) != 0:
+                 stack.pop()
+             else:
+                 idxt[i] = -1
+     for i in stack:
+         idxt[i] = -1
+     for i in range(len(s)):
+         if idxt[i] != -1:
+             newstr += s[i]
+     return newstr
+
+   注意：循环体内没有 idxt.extend(stack)，
+   所以 idxt 的长度恒等于 len(s)，不会出现多余的追加项。
+   ============================================================ */
+function buildTimeline(s){
+  const n = s.length;
+  const stack = [];
+  const idxt  = new Array(n).fill(0);
+  let newstr = "";
+
+  const steps = [];
+  const S = () => ({ stack: stack.slice(), idxt: idxt.slice(), newstr });
+
+  const add = (o, o2) => steps.push(Object.assign({}, o, S(), o2 || {}));
+
+  // ---- 0 初始化 ----
+  add({ phase:0, kind:"init", i:null, ch:null,
+        line:"init",
+        title:"初始化",
+        src:`<em>stack</em> = []　<em>idxt</em> = [0]*len(s)　<em>newstr</em> = ''`,
+        why:`三个容器各司其职：<b>stack</b> 存"还没被认领的左括号下标"；<b>idxt</b> 是<b>判决表</b>，下标 i 处写 0 表示"留着"、写 -1 表示"删掉"；<b>newstr</b> 装最终答案。今天主角是 idxt —— 所有判断最后都落到它身上。` });
+
+  // ---- 1 第一轮 ----
+  for (let i = 0; i < n; i++){
+    const c = s[i];
+
+    add({ phase:1, kind:"read", i, ch:c, line:"for",
+          title:`读第 ${i} 位`,
+          src:`for i in range(len(s)):　→　i = <em>${i}</em>`,
+          why:`轮到 <code>s[${i}] = '${c}'</code> 了。` + (c==="(" ? `它是<b>左括号</b>，会命中下面第一个 if。`
+              : c===")" ? `它是<b>右括号</b>，会命中第二个 if，需要判断它有没有搭档。`
+              : `<b>普通字母</b>：两个 if 都不满足，idxt[${i}] 保持 0，等于「一定保留」。`) });
+
+    if (c === "("){
+      stack.push(i);
+      add({ phase:1, kind:"push", i, ch:c, line:"append",
+            title:"左括号入栈",
+            src:`stack.append(<em>${i}</em>)`,
+            why:`把下标 <b>${i}</b> 压进 stack。<b>注意：此刻还不能说它合法</b> —— 它只是"排进等待队列"，看后面有没有右括号来认领它。idxt[${i}] 不动。` });
+    }
+
+    if (c === ")"){
+      if (stack.length !== 0){
+        const top = stack[stack.length - 1];
+        stack.pop();
+        add({ phase:1, kind:"pop", i, ch:c, line:"pop",
+              title:"配对成功，弹栈",
+              src:`stack.pop()　→　弹出 <em>${top}</em>`,
+              why:`栈顶 <b>${top}</b> 处的左括号，和当前 i = ${i} 的右括号<b>配成一对</b>。两个都是合法的，所以 idxt 里它们<b>一个字都不用改</b>。这就是"多余"和"合法"的分界点。` });
+      } else {
+        idxt[i] = -1;
+        add({ phase:1, kind:"mark", i, ch:c, line:"mark",
+              title:"★ 独立判断：这是多余的右括号",
+              src:`idxt[<em>${i}</em>] = <em>-1</em>`,
+              why:`<b>栈是空的！</b>说明左边一个可用左括号都没有。它<b>当场就能确诊多余</b>，立刻在判决表上打 -1。→ 看右边：idxt[${i}] 变红，字符串第 ${i} 位同时被打叉，两者用引线连着。` });
+      }
+    }
+  }
+
+  // ---- 2 第二轮 ----
+  const left = stack.slice();
+  add({ phase:2, kind:"phase2", i:null, ch:null, line:"for2h",
+        title:"第一轮结束",
+        src:`stack 里剩下 ${left.length} 个 → 进入第二个 for`,
+        why: left.length
+          ? `栈里还剩 <b>${left.join(", ")}</b> 这些左括号 —— 它们<b>至死没等到右边的 ')'</b>。同样必须删。`
+          : `栈已经空了：所有左括号都配上了对，第二个 for 一次都不执行。（切到 <b>a(b(c)d</b> 这个用例能看到它真正干活）` });
+
+  if (left.length){
+    left.forEach((li, k) => {
+      idxt[li] = -1;
+      add({ phase:2, kind:"mark2", i:li, ch:"(", line:"for2",
+            title:`★ 清算残余左括号 ${k+1}/${left.length}`,
+            src:`idxt[<em>${li}</em>] = <em>-1</em>`,
+            why:`把第 <b>${li}</b> 位的左括号也判为删除。→ idxt[${li}] 变红、字符串第 ${li} 位打叉。
+                  <b>为什么它不能在第一轮就判？</b>因为它出现时右边还有希望，必须等整串走完才能宣布它落空 —— 这是"左括号"和"右括号"最本质的区别。` });
+    });
+  }
+
+  // ---- 3 第三轮 ----
+  add({ phase:3, kind:"phase3", i:null, ch:null, line:"for3h",
+        title:"判决表已完整，开始拼接",
+        src:`for i in range(len(s)):`,
+        why:`现在 idxt 是一张完整的判决表了。第三轮只做一件事：<b>照着表往下走，不是 -1 的字符就收进 newstr</b>。` });
+
+  for (let i = 0; i < n; i++){
+    const keep = idxt[i] !== -1;
+    if (keep) newstr += s[i];
+    add({ phase:3, kind: keep ? "keep" : "drop", i, ch:s[i], line: keep ? "keep" : "ifkeep",
+          title:`i = ${i}　→　${keep ? "收下" : "跳过"}`,
+          src: keep ? `newstr += s[i]` : `# idxt[${i}] == -1，跳过`,
+          why: keep
+            ? `<code>idxt[${i}] = 0 ≠ -1</code>，是合法字符，接进答案。newstr 现在 = <code>"${newstr}"</code>`
+            : `<code>idxt[${i}] = -1</code>，判决表说它要删。<b>直接跳过</b>，newstr 保持 <code>"${newstr}"</code>。` });
+  }
+
+  add({ phase:4, kind:"done", i:null, ch:null, line:"return",
+        title:"返回答案",
+        src:`return newstr　→　"${newstr}"`,
+        why:`完成。回头看整条链路只需记住三句话：<br>
+              ①<b>右括号的多余，当场就能确诊</b>（栈空 → 立刻标 idxt = -1）<br>
+              ②<b>左括号的多余，必须等整串走完才能确诊</b>（留在栈里的 → 标 idxt = -1）<br>
+              ③<b>idxt 汇总所有判断，第三轮照着它筛选</b>` });
+
+  return steps;
+}
+
+/* 给时间线补 idxtChg：标出"这一步刚把哪个下标改成 -1"，用于格子抖动动画。
+   放在这里而非外部包装，避免依赖脚本加载顺序。 */
+function withIdxtChange(st){
+  for (let k=0;k<st.length;k++){
+    const a = st[k], b = st[k+1];
+    if (b && a.idxt && b.idxt){
+      for (let i=0;i<a.idxt.length;i++){
+        if (a.idxt[i] !== -1 && b.idxt[i] === -1){ b.idxtChg = i; break; }
+      }
+    }
+  }
+  return st;
+}
+
+/* ============================================================
+   2. 代码行
+   ============================================================ */
+const CODE = [
+  ["init",    "    stack = []"],
+  ["init2",   "    idxt = [0]*len(s)"],
+  ["init3",   "    newstr = ''"],
+  ["for",     "    for i in range(len(s)):"],
+  ["read",    "        if s[i] == \"(\":"],
+  ["append",  "            stack.append(i)"],
+  ["ifr",     "        if s[i] == \")\":"],
+  ["empty?",  "            if len(stack) != 0:"],
+  ["pop",     "                stack.pop()"],
+  ["els",     "            else:"],
+  ["mark",    "                idxt[i] = -1"],
+  ["for2h",   "    for i in stack:"],
+  ["for2",    "        idxt[i] = -1"],
+  ["for3h",   "    for i in range(len(s)):"],
+  ["ifkeep",  "        if idxt[i] != -1:"],
+  ["keep",    "            newstr += s[i]"],
+  ["return",  "    return newstr"]
+];
+
+function renderCodeMini(){
+  document.getElementById("codeMini").innerHTML = CODE.map(([k,t],n)=>
+    `<div class="mini" data-k="${k}">${String(n+1).padStart(2," ")} │ ${t.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</div>`
+  ).join("");
+}
+
+/* ============================================================
+   3. 渲染
+   ============================================================ */
+const $ = id => document.getElementById(id);
+let steps = [], cur = 0, caseIdx = 0, playing = false, timer = null, speed = 1;
+let prevKey = "";
+
+const WHY_CLS = { init:"", read:"", push:"", pop:"", mark:"warn", mark2:"warn",
+                  phase2:"dim", phase3:"dim", keep:"ok", drop:"warn", done:"ok" };
+const WHY_IC  = { init:"S", read:"i", push:"↑", pop:"↓", mark:"✕", mark2:"✕",
+                  phase2:"▶", phase3:"▶", keep:"＋", drop:"✕", done:"✓" };
+
+function renderStages(){
+  const names = ["① 初始化","② 第一轮：遍历标记","③ 第二轮：清算 stack","④ 第三轮：拼接","⑤ 返回"];
+  const ph = steps[cur].phase;
+  $("stages").innerHTML = names.map((nm,i)=>{
+    const st = i < ph ? "done" : i === ph ? "on" : "";
+    return `<span class="stg ${st}">${i<ph?"✓ ":""}${nm}</span>`;
+  }).join("");
+}
+
+function renderLeft(){
+  const st = steps[cur];
+  const key = st.line;
+  // 当前行
+  const idx = CODE.findIndex(([k]) => k === key || (key==="init"&&k==="init") );
+  let srcHTML = st.src || "—";
+  let lineNo = idx >= 0 ? idx+1 : "—";
+  // init 是 3 行合并，特殊处理
+  const cls = WHY_CLS[st.kind] || "";
+  $("curLine").className = "curline " + cls;
+  $("curLineNo").textContent = lineNo;
+  $("curSrc").innerHTML = srcHTML;
+  $("lineNo").textContent = "line " + lineNo;
+
+  $("why").className = "why " + cls;
+  $("whyIc").textContent = WHY_IC[st.kind] || "·";
+  $("whyTx").innerHTML = `<b>${st.title}</b>　${st.why}`;
+
+  // 迷你代码高亮
+  document.querySelectorAll("#codeMini .mini").forEach(el=>{
+    el.classList.toggle("on", el.dataset.k === key);
+  });
+
+  // 箭头
+  const hot = ["mark","mark2","push","pop","keep","drop"].includes(st.kind);
+  $("arrow").classList.toggle("hot", hot);
+  const lbls = { mark:"写 -1", mark2:"写 -1", push:"入栈", pop:"弹栈", keep:"追加", drop:"跳过" };
+  $("arrowLbl").textContent = lbls[st.kind] || "影响";
+  $("arrowGlyph").textContent = st.kind==="mark"||st.kind==="mark2" ? "✕" : st.kind==="drop" ? "⊘" : "→";
+
+  // 对照卡的实时高亮：现在走的是哪条机制
+  const rowR = $("cmpR"), rowL = $("cmpL");
+  rowR.classList.toggle("lit-r", st.kind === "mark");
+  rowL.classList.toggle("lit-l", st.kind === "mark2");
+}
+
+function renderRight(){
+  const st = steps[cur];
+  const s = CASES[caseIdx].s;
+  const n = s.length;
+
+  // ---- idxt 状态 ----
+  const isWriting = st.kind === "mark" || st.kind === "mark2";
+  const justWrote = prevKey !== "" && st.idxtChg;
+  $("idxtBox").classList.toggle("active", isWriting);
+
+  // ---- 纸带 ----
+  const html = s.split("").map((ch,i)=>{
+    const dead = st.idxt[i] === -1;
+    const isCur = st.i === i && (st.phase<=1 || st.phase===3);
+    // 第三轮已收下的
+    const taken = st.phase>=3 && st.idxt[i] !== -1 && (i < st.i || st.phase===4);
+    let c = "cell" + ((ch==="("||ch===")") ? " pn" : "");
+    if (dead) c += " dead";
+    else if (taken) c += " sv";
+    if (isCur) c += " cur";
+    // 新写入的那一格抖动
+    if (dead && st.idxtChg === i && prevKey !== "" ) c += " anim";
+    let fl = "";
+    if (dead && st.idxtChg === i) fl = `<div class="fl r">刚写 -1</div>`;
+    else if (st.phase===3 && st.i===i) fl = dead ? `<div class="fl r">跳过</div>` : `<div class="fl g">保留</div>`;
+    // 打叉
+    const x = dead ? `<span class="x">✕</span>` : "";
+    return `<div class="cw" data-i="${i}"><div class="ix">${i}</div>`+
+           `<div class="${c}">${ch}${x}</div><div class="fl">${fl}</div></div>`;
+  }).join("");
+  $("tape").innerHTML = html;
+
+  // ---- idxt 格子 ----
+  let g = "";
+  for (let i=0;i<n;i++){
+    const v = st.idxt[i];
+    const dead = v === -1;
+    let cl = "gv" + (dead ? " m1" : v===0 ? " z" : "");
+    if (dead && st.idxtChg === i && prevKey!=="") cl += " anim";
+    if (st.kind==="mark" && st.i===i) cl += " ghi";
+    g += `<div class="gcol"><div class="gi">${i}</div><div class="${cl}">${v}</div></div>`;
+  }
+  $("idxtGrow").innerHTML = g;
+
+  const deadCnt = st.idxt.slice(0,n).filter(v=>v===-1).length;
+  $("idxtStat").innerHTML = `<span style="color:var(--red)">${deadCnt} 个 -1</span> ／ 长度 ${n}`;
+
+  drawWires(st, n);
+  renderStack(st); renderOut(st); renderLog(st);
+  $("stateTag").textContent = st.idxtChg!=null ? `idxt[${st.idxtChg}] 刚被改写` : "同屏联动";
+}
+
+/* 引线：只在"被删除"的位置画醒目连线，平时不画（避免视觉噪音） */
+function drawWires(st, n){
+  const svg = $("wireSvg");
+  const tape = $("tape");
+  const grow = $("idxtGrow");
+  svg.innerHTML = "";
+  requestAnimationFrame(()=>{
+    const base = svg.getBoundingClientRect();
+    const RED = "#e11d48";
+    const tapeW = tape.querySelectorAll(".cw");
+    const growW = grow.querySelectorAll(".gcol");
+    let out = "";
+    for (let i=0;i<n;i++){
+      const dead = st.idxt[i] === -1;
+      if (!dead) continue;                    // 只画被删的
+      const a = tapeW[i], b = growW[i];
+      if (!a || !b) continue;
+      const ra = a.querySelector(".cell").getBoundingClientRect();
+      const rb = b.querySelector(".gv").getBoundingClientRect();
+      const x1 = ra.left + ra.width/2 - base.left;
+      const y1 = ra.bottom - base.top;
+      const x2 = rb.left + rb.width/2 - base.left;
+      const y2 = rb.top - base.top;
+      const isNew = st.idxtChg === i;
+      out += `<path d="M ${x1} ${y1} C ${x1} ${y1 + (y2-y1)*0.5}, ${x2} ${y2 - (y2-y1)*0.5}, ${x2} ${y2}"
+                 fill="none" stroke="${RED}" stroke-width="${isNew?2.6:2}"
+                 stroke-linecap="round" opacity="${isNew?1:.62}"
+                 ${isNew?'stroke-dasharray="6 4"':''}/>`;
+      out += `<circle cx="${x2}" cy="${y2}" r="${isNew?3.4:2.6}" fill="${RED}" opacity="${isNew?1:.7}"/>`;
+      if (isNew){
+        out += `<circle cx="${x2}" cy="${y2}" r="8" fill="none" stroke="${RED}" stroke-width="1.6" opacity=".5">
+                  <animate attributeName="r" from="4" to="15" dur="1s" repeatCount="indefinite"/>
+                  <animate attributeName="opacity" from=".6" to="0" dur="1s" repeatCount="indefinite"/>
+                </circle>`;
+      }
+    }
+    svg.innerHTML = out;
+  });
+}
+
+function renderStack(st){
+  $("stackCard").classList.toggle("active", st.kind==="push"||st.kind==="pop");
+  $("stackN").textContent = `len = ${st.stack.length}`;
+  const items = st.stack.slice().reverse();
+  if (!items.length){
+    $("stackv").innerHTML = `<div class="se">栈空<br><span style="font-size:10.5px">此刻任何 ')' 都无处可配</span></div>`;
+  } else {
+    $("stackv").innerHTML = items.map(v=>
+      `<div class="sitem"><span>${v}</span><small>s[${v}] = (</small></div>`).join("");
+  }
+}
+
+function renderOut(st){
+  const started = st.phase >= 3;               // 第三轮开始后才算"拼过了"
+  const done = st.phase === 4;
+  $("outCard").classList.toggle("active", st.kind==="keep"||done);
+  const el = $("outv");
+  // 注意：newstr 为空串时 "" 是 falsy，不能用来判断"是否开始拼接"
+  el.textContent = started ? `"${st.newstr}"` : "（还没开始拼）";
+  el.className = "outv" + (started ? "" : " empty");
+  $("outN").textContent = done ? "最终答案" : "答案";
+}
+
+function renderLog(st){
+  const s = CASES[caseIdx].s;
+  const rows = [];
+  for (let k=0;k<=cur;k++){
+    const p = steps[k];
+    if (p.kind !== "read") continue;
+    // 收集这一步 i 发生的所有动作
+    const acts = [];
+    for (let m=k; m<steps.length; m++){
+      const q = steps[m];
+      if (q.i !== p.i) break;
+      if (q.kind === "push") acts.push("stack.append(i)");
+      if (q.kind === "pop")  acts.push("stack.pop()");
+      if (q.kind === "mark" && q.phase===1) acts.push("idxt[i] = -1");
+    }
+    // 该 i 的当前状态：pending(还在等) / deleted(判删) / kept(已定或确定保留)
+    const curSt = steps[Math.min(cur, steps.length-1)];
+    const v = curSt.idxt[p.i];
+    const stillInStack = curSt.stack.includes(p.i);
+    let state;
+    if (v === -1) state = "deleted";
+    else if (stillInStack) state = "pending";
+    else if (curSt.phase >= 2) state = "kept";
+    else state = "pending";   // 第一轮中，还没轮到的左括号/右括号也视作未定
+    rows.push({ i:p.i, ch:p.ch, act: acts.length? acts.join(" + ") : "字母，两个 if 都不进", v, state });
+  }
+  if (!rows.length){
+    $("logBody").innerHTML = `<tr><td colspan="5" class="empty-note">还没开始读字符串…</td></tr>`;
+    $("logN").textContent = `0 / ${s.length}`;
+    return;
+  }
+  const live = steps[cur].i;
+  $("logBody").innerHTML = rows.map(r=>{
+    const now = r.i === live && (steps[cur].phase===1||steps[cur].phase===3);
+    let vCell, sCell;
+    if (r.state === "deleted"){ vCell = `<span style="color:var(--red);font-weight:800">-1</span>`; sCell = `<span style="color:var(--red)">判删</span>`; }
+    else if (r.state === "pending"){ vCell = `<span style="color:var(--text3)">0</span>`; sCell = (r.ch==="("||r.ch===")") ? `<span style="color:var(--amber)">待定</span>` : `<span style="color:var(--text3)">—</span>`; }
+    else { vCell = `<span style="color:var(--green);font-weight:700">0</span>`; sCell = `<span style="color:var(--green)">保留</span>`; }
+    return `<tr class="${now?"now":""} ${r.state==="deleted"?"del":""}">
+      <td class="m">${r.i}</td><td class="m">${r.ch}</td>
+      <td>${r.act}</td><td class="m">${vCell}</td>
+      <td class="m">${sCell}</td></tr>`;
+  }).join("");
+  $("logN").textContent = `${rows.length} / ${s.length}`;
+}
+
+function renderProgress(){
+  $("bar").style.width = ((cur+1)/steps.length*100).toFixed(1)+"%";
+  $("stepNum").textContent = `${cur+1} / ${steps.length}`;
+  $("stepTitle").textContent = steps[cur].title;
+  $("btnPrev").disabled = cur===0;
+  $("btnNext").disabled = cur===steps.length-1;
+}
+
+function render(){
+  renderStages(); renderLeft(); renderRight(); renderProgress();
+}
+
+/* ============================================================
+   4. 控制
+   ============================================================ */
+function loadCase(i){
+  caseIdx = i; steps = withIdxtChange(buildTimeline(CASES[i].s)); cur = 0; prevKey = "";
+  document.querySelectorAll("#cases button").forEach(b=>b.classList.toggle("on", +b.dataset.i===i));
+  $("hCase").textContent = `s = "${CASES[i].s}"`;
+  stopPlay(); render();
+}
+function go(d){
+  const t = cur+d;
+  if (t<0 || t>=steps.length) return;
+  prevKey = steps[cur].kind;
+  cur = t; render();
+  if (cur===steps.length-1 && playing) stopPlay();
+}
+function play(){
+  if (cur===steps.length-1){ cur=0; }
+  playing = true; $("btnPlay").innerHTML = "❚❚ 暂停";
+  timer = setInterval(()=>{ if(playing) go(1); }, 1050/speed);
+  go(1);
+}
+function stopPlay(){
+  playing = false; if (timer) clearInterval(timer), timer=null;
+  $("btnPlay").innerHTML = "▶ 播放";
+}
+$("btnNext").onclick=()=>{stopPlay();go(1)};
+$("btnPrev").onclick=()=>{stopPlay();go(-1)};
+$("btnPlay").onclick=()=>playing?stopPlay():play();
+$("btnReset").onclick=()=>{stopPlay();cur=0;prevKey="";render()};
+document.querySelectorAll("#cases button").forEach(b=>b.onclick=()=>loadCase(+b.dataset.i));
+document.querySelectorAll("#spd button").forEach(b=>b.onclick=()=>{
+  speed = +b.dataset.s===0?0.5:+b.dataset.s;
+  document.querySelectorAll("#spd button").forEach(x=>x.classList.toggle("on",x===b));
+  if (playing){ stopPlay(); play(); }
+});
+window.addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight"){e.preventDefault();stopPlay();go(1);}
+  else if(e.key==="ArrowLeft"){e.preventDefault();stopPlay();go(-1);}
+  else if(e.key===" "){e.preventDefault();playing?stopPlay():play();}
+  else if(e.key==="r"||e.key==="R"){stopPlay();cur=0;prevKey="";render();}
+});
+window.addEventListener("resize",()=>{ if(steps.length) drawWires(steps[cur], CASES[caseIdx].s.length); });
+
+renderCodeMini();
+loadCase(0);
+
+/* ============================================================
+   5. 自检
+   ============================================================ */
+(function selfCheck(){
+  const NEED = ["phase","kind","i","ch","line","src","why","title","stack","idxt","newstr"];
+  const bad = [];
+  CASES.forEach((c,ci)=>{
+    withIdxtChange(buildTimeline(c.s)).forEach((st,si)=>{
+      NEED.forEach(k=>{ if(!(k in st)) bad.push(`用例${ci} 第${si}步 缺 ${k}`); });
+      if (typeof st.kind!=="string") bad.push(`用例${ci} 第${si}步 kind 非字符串`);
+      // 用户代码没有 idxt.extend，idxt 长度必须恒等于 len(s)
+      if (st.idxt.length !== c.s.length)
+        bad.push(`用例${ci} 第${si}步 idxt 长度为 ${st.idxt.length}，应为 ${c.s.length}（出现多余追加项）`);
+    });
+  });
+  // 校验最终答案（用暴力最优解做基准，同时抓"空答案"这类 falsy 陷阱）
+  CASES.forEach((c,ci)=>{
+    const st = withIdxtChange(buildTimeline(c.s));
+    const last = st[st.length-1];
+    if (last.kind !== "done") bad.push(`用例${ci} 末步不是 done`);
+    // 合法性
+    let b=0, ok=true;
+    for (const ch of last.newstr){ if(ch==="(")b++; else if(ch===")"){b--; if(b<0){ok=false;break;}} }
+    if (b!==0) ok=false;
+    if (!ok) bad.push(`用例${ci} 结果不合法: "${last.newstr}"`);
+    // 最优性：暴力枚举最长合法子序列
+    const n=c.s.length; let best=-1;
+    for (let mask=0; mask<(1<<n); mask++){
+      let t="";
+      for (let i=0;i<n;i++) if (mask&(1<<i)) t+=c.s[i];
+      let bal=0, v=true;
+      for (const ch of t){ if(ch==="(")bal++; else if(ch===")"){bal--; if(bal<0){v=false;break;}} }
+      if (v && bal===0 && t.length>best) best=t.length;
+    }
+    if (last.newstr.length !== best)
+      bad.push(`用例${ci} 非最优: 得 ${last.newstr.length} 位, 最优 ${best} 位`);
+    // 空答案陷阱：结果为空串时，渲染层不能误判成"未开始"
+    if (last.newstr === "") console.log(`[提示] 用例${ci} "${c.s}" 正确答案是空串，已按 falsy 陷阱单独处理`);
+  });
+  if (bad.length) console.error("[自检未通过]\n"+bad.slice(0,15).join("\n"));
+  else console.log("[自检通过] 字段完整，各用例结果均合法");
+})();
+</script>
+</body>
+</html>

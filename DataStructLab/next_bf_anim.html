@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KMP next 数组 · 暴力求法动画演示</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#1f2430; --sub:#5b6472;
+    --line:#e3e6ec; --blue:#2563eb; --blueBg:#eaf1ff;
+    --red:#e11d48; --redBg:#ffeef2; --green:#0f9d58; --greenBg:#e9f7ef;
+    --purple:#7c3aed; --amber:#d97706; --amberBg:#fff5e6;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+    font-size:14px; line-height:1.55;
+  }
+  .wrap{max-width:1180px; margin:0 auto; padding:18px 18px 34px;}
+  h1{font-size:19px; margin:0 0 3px;}
+  .sub{color:var(--sub); font-size:13px; margin-bottom:14px;}
+
+  /* 控制栏 */
+  .ctrl{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:11px 13px; box-shadow:var(--shadow); margin-bottom:13px;
+    display:flex; flex-wrap:wrap; gap:9px; align-items:center;
+  }
+  button{
+    font-family:inherit; font-size:13px; cursor:pointer; border-radius:8px;
+    border:1px solid var(--line); background:#fff; color:var(--ink);
+    padding:6px 12px; transition:.12s;
+  }
+  button:hover{background:#f0f3f8; border-color:#cfd6e2;}
+  button.primary{background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600;}
+  button.primary:hover{background:#1d4fd7;}
+  button:disabled{opacity:.42; cursor:not-allowed;}
+  .seg{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden;}
+  .seg button{border:none; border-radius:0; padding:6px 11px; background:#fff;}
+  .seg button.on{background:var(--blueBg); color:var(--blue); font-weight:600;}
+  .spacer{flex:1;}
+  .caselist{display:flex; gap:6px; flex-wrap:wrap;}
+  .caselist button{font-family:"Consolas",monospace; letter-spacing:.4px;}
+
+  /* 进度条 */
+  .bar{height:5px; background:#e8ebf1; border-radius:3px; overflow:hidden; margin-bottom:13px;}
+  .bar > i{display:block; height:100%; width:0; background:linear-gradient(90deg,#3b82f6,#7c3aed); transition:.2s;}
+
+  /* 主区：左右对照 */
+  .main{display:grid; grid-template-columns:minmax(0,1.02fr) 46px minmax(0,1.25fr); gap:0; align-items:start;}
+  .col{min-width:0;}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    box-shadow:var(--shadow); overflow:hidden;
+  }
+  .card + .card{margin-top:12px;}
+  .card-h{
+    font-size:12px; color:var(--sub); padding:8px 12px 0; font-weight:600; letter-spacing:.3px;
+  }
+  .card-b{padding:10px 12px 13px;}
+
+  /* 左栏：当前行 */
+  .curline{
+    font-family:"Consolas","Courier New",monospace; font-size:19px; font-weight:700;
+    padding:14px 14px; border-radius:10px; background:var(--blueBg); color:var(--blue);
+    border:1px solid #d3e0ff; word-break:break-all; min-height:56px;
+    display:flex; align-items:center; transition:.15s;
+  }
+  .curline.k-write{background:var(--redBg); color:var(--red); border-color:#ffd0da;}
+  .curline.k-ok{background:var(--greenBg); color:var(--green); border-color:#c8ead6;}
+  .curline.k-amber{background:var(--amberBg); color:var(--amber); border-color:#ffe1b8;}
+  .why{
+    margin-top:10px; font-size:13px; color:var(--ink); background:#fafbfd;
+    border:1px dashed #dde2ea; border-radius:9px; padding:9px 11px; min-height:44px;
+  }
+  .why b{color:var(--blue);}
+  .why .em{color:var(--red); font-weight:600;}
+
+  /* 代码 */
+  pre.code{
+    margin:0; padding:10px 6px; font-family:"Consolas","Courier New",monospace;
+    font-size:12.5px; line-height:1.62; overflow-x:auto;
+  }
+  .ln{display:block; padding:1px 9px 1px 10px; border-radius:5px; border-left:3px solid transparent; color:#3c4453; white-space:pre;}
+  .ln .cm{color:#98a2b3;}
+  .ln.on{background:var(--blueBg); border-left-color:var(--blue); font-weight:700; color:var(--blue);}
+  .ln.onw{background:var(--redBg); border-left-color:var(--red); font-weight:700; color:var(--red);}
+  .ln.onok{background:var(--greenBg); border-left-color:var(--green); font-weight:700; color:var(--green);}
+
+  /* 箭头 */
+  .arrow{display:flex; flex-direction:column; align-items:center; justify-content:center; padding-top:96px;}
+  .arrow .glyph{font-size:26px; color:#c3cad6; transition:.15s; line-height:1;}
+  .arrow .lab{font-size:11px; color:var(--sub); margin-top:5px; text-align:center; min-height:28px; font-weight:600;}
+  .arrow.hot .glyph{color:var(--blue);}
+  .arrow.hotw .glyph{color:var(--red);}
+
+  /* 尝试长度 banner */
+  .banner{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    background:linear-gradient(100deg,#f3f6ff,#fafbff); border:1px solid #d9e2f7;
+    border-radius:10px; padding:9px 14px; margin-bottom:11px; transition:.18s;
+  }
+  .banner.try{background:linear-gradient(100deg,#eef4ff,#f6f9ff); border-color:#bcd0f7;}
+  .banner.ok{background:linear-gradient(100deg,#e9f7ef,#f4fbf7); border-color:#bfe6cf;}
+  .banner.bad{background:linear-gradient(100deg,#ffeef2,#fff6f8); border-color:#ffc9d6;}
+  .banner.next{background:linear-gradient(100deg,#fff5e6,#fffbf2); border-color:#ffe0b3;}
+  .bn-label{font-size:11px; color:var(--sub); font-weight:600; letter-spacing:.2px;}
+  .bn-main{display:flex; align-items:baseline; gap:8px; margin-top:1px;}
+  .bn-big{font-family:"Consolas",monospace; font-size:30px; font-weight:800; line-height:1.05;
+    color:var(--blue); transition:.16s; display:inline-block;}
+  .banner.ok .bn-big{color:var(--green);}
+  .banner.bad .bn-big{color:var(--red);}
+  .banner.next .bn-big{color:var(--amber);}
+  .bn-sub{font-size:11.5px; color:var(--sub);}
+  .bn-mid{text-align:center; white-space:nowrap; border-left:1px solid #e3e6ec; border-right:1px solid #e3e6ec; padding:0 14px;}
+  .bn-sub-str{
+    font-family:"Consolas",monospace; font-size:19px; font-weight:800; letter-spacing:2px;
+    color:var(--amber); margin-top:1px; transition:.16s; display:inline-block;
+  }
+  .bn-sub-str .qq{color:#c3cad6; font-weight:700; letter-spacing:0;}
+  .bn-sub-str.pulse{animation:bpulse .42s ease;}
+  .bn-right{text-align:right; white-space:nowrap;}
+  .bn-main2{font-family:"Consolas",monospace; font-size:19px; font-weight:700; color:var(--ink);}
+  .bn-big.pulse{animation:bpulse .42s ease;}
+  @keyframes bpulse{0%{transform:scale(1.5)}60%{transform:scale(.94)}100%{transform:scale(1)}}
+
+  /* 当前匹配范围提示 */
+  .rangebox{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    margin:9px 0 2px; padding:8px 12px; border-radius:9px;
+    background:#fbfcfe; border:1px solid #e7ebf2; font-size:12.5px;
+  }
+  .rangebox .rl{color:var(--sub); font-weight:600;}
+  .rngchip{
+    font-family:"Consolas",monospace; font-size:13px; font-weight:700;
+    padding:3px 9px; border-radius:6px; white-space:nowrap;
+  }
+  .rngchip.pfx{background:var(--blueBg); color:var(--blue); border:1px solid #c9dbff;}
+  .rngchip.sfx{background:#f3ecff; color:var(--purple); border:1px solid #ddc9ff;}
+  .rangebox .lnk{color:#c3cad6; font-weight:700;}
+  .rangebox .substr{
+    font-family:"Consolas",monospace; font-size:13px; font-weight:700;
+    padding:3px 9px; border-radius:6px; background:var(--amberBg); color:var(--amber);
+    border:1px solid #ffe1b8; letter-spacing:2px;
+  }
+  /* 范围括号（已移除，保留占位为空） */
+  .brwrap{display:none;}
+
+  /* 右栏 */
+  .strrow{display:flex; gap:4px; align-items:center; justify-content:flex-start; flex-wrap:nowrap; padding:2px 0;}
+  .cellw{position:relative; display:flex; flex-direction:column; align-items:center; gap:2px;}
+  .ch{
+    width:38px; height:40px; border-radius:8px; border:1.5px solid #d9dee7; background:#fff;
+    display:flex; align-items:center; justify-content:center; font-family:"Consolas",monospace;
+    font-size:18px; font-weight:700; color:#2b3240; transition:.16s;
+  }
+  .idx{font-size:10px; color:#98a2b3; font-family:"Consolas",monospace;}
+  .ch.pfx{background:var(--blueBg); border-color:var(--blue); color:var(--blue);}
+  .ch.sfx{background:var(--purple); border-color:var(--purple); color:#fff;}
+  .ch.cur{outline:3px solid #f59e0b; outline-offset:1px;}
+  .ch.match{box-shadow:0 0 0 3px rgba(15,157,88,.28);}
+  .ch.matchdone{background:#e9f7ef; border-color:#9fd9b8; color:#0b6b3d;}
+  .ch.bad{background:var(--redBg); border-color:var(--red); color:var(--red); animation:shake .3s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+
+  /* 前缀/后缀 定义盒 */
+  .defbox{display:none;}
+
+  /* 对比双行 */
+  .cmp{margin-top:9px; padding-top:9px; border-top:1px dashed #e3e6ec;}
+  .cmp-title{font-size:12px; color:var(--sub); font-weight:600; margin-bottom:6px;}
+  .cmp .strrow{margin-bottom:3px;}
+  .ph{width:38px; height:40px; border:1.5px dashed #e7eaf0; border-radius:8px; background:#fcfcfd;}
+  .tag{font-size:11px; color:#fff; padding:1px 6px; border-radius:4px; margin-right:7px; font-weight:600;}
+  .tag.p{background:var(--blue);}
+  .tag.s{background:var(--purple);}
+  .cmp-line{display:flex; align-items:center; margin-bottom:4px;}
+  .blank{font-size:12px; color:#98a2b3;}
+
+  /* next 数组 */
+  .nextarr{display:flex; gap:5px; flex-wrap:wrap; margin-top:2px;}
+  .nar{display:flex; flex-direction:column; align-items:center; gap:2px; opacity:.32; transition:.2s;}
+  .nar.done{opacity:1;}
+  .nar.cur .nv{border-color:var(--red); background:var(--redBg); color:var(--red); transform:scale(1.1);}
+  .nv{
+    width:34px; height:34px; border-radius:7px; border:1.5px solid #d9dee7; background:#fbfcfe;
+    display:flex; align-items:center; justify-content:center; font-family:"Consolas",monospace;
+    font-size:15px; font-weight:700; color:#2b3240; transition:.16s;
+  }
+  .nv.filled{background:var(--greenBg); border-color:var(--green); color:var(--green);}
+  .ni{font-size:10px; color:#98a2b3; font-family:"Consolas",monospace;}
+
+  /* 状态徽标 */
+  .stat{display:flex; gap:8px; flex-wrap:wrap; margin-top:11px;}
+  .pill{
+    font-family:"Consolas",monospace; font-size:12px; padding:4px 10px; border-radius:20px;
+    background:#f0f3f8; border:1px solid var(--line); color:var(--sub);
+  }
+  .pill b{color:var(--ink);}
+  .pill.r{background:var(--redBg); border-color:#ffd0da; color:var(--red);}
+  .pill.g{background:var(--greenBg); border-color:#c8ead6; color:var(--green);}
+  .pill.b{background:var(--blueBg); border-color:#d3e0ff; color:var(--blue);}
+
+  /* 思路核心卡 */
+  .idea{margin-top:13px;}
+  .idea .card-b{padding:11px 13px 13px;}
+  .idea-row{display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border-radius:9px; border:1px solid transparent; transition:.18s; margin-bottom:6px;}
+  .idea-row .n{font-weight:700; color:var(--sub); font-family:"Consolas",monospace; min-width:20px;}
+  .idea-row .t{font-size:12.5px; color:var(--sub);}
+  .idea-row.on{background:var(--amberBg); border-color:#ffe1b8;}
+  .idea-row.on .n{color:var(--amber);}
+  .idea-row.on .t{color:var(--ink); font-weight:600;}
+  .badge{font-size:11px; padding:1px 7px; border-radius:5px; background:var(--amberBg); color:var(--amber); font-weight:700; margin-left:6px;}
+
+  /* 结论文本 */
+  .verdict{margin-top:12px; font-size:13px; padding:10px 12px; border-radius:10px; background:var(--greenBg); color:#0b6b3d; border:1px solid #c8ead6;}
+  .verdict.warn{background:var(--amberBg); color:#92580a; border-color:#ffe1b8;}
+
+  @media(max-width:900px){
+    .main{grid-template-columns:1fr;}
+    .arrow{flex-direction:row; padding:8px 0; gap:10px;}
+    .arrow .lab{margin:0;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>KMP · next 数组（暴力求法）动画演示</h1>
+  <div class="sub">对每个位置 i，本次查找的子串是 <code>T[0..i]</code>（例如 T="abca"：第 1 次查「ab」、第 2 次查「abc」、第 3 次查「abca」）。在子串里从「最长可能的公共前后缀 j = i」开始逐次缩减 j，验证前缀 <code>T[0..j-1]</code> 与后缀 <code>T[i-j+1..i]</code> 是否逐字符相等；第一个相等者即为 <code>next[i]</code>。</div>
+
+  <div class="ctrl">
+    <button class="primary" id="btnPlay">▶ 播放</button>
+    <button id="btnPrev">◀ 上一步</button>
+    <button id="btnNext">下一步 ▶</button>
+    <button id="btnReset">⟲ 重来</button>
+    <span style="width:1px;height:22px;background:var(--line);"></span>
+    <div class="seg" id="speedSeg">
+      <button data-sp="0.5">0.5x</button>
+      <button data-sp="1" class="on">1x</button>
+      <button data-sp="2">2x</button>
+    </div>
+    <span class="spacer"></span>
+    <span style="font-size:12px;color:var(--sub);">模式串：</span>
+    <div class="caselist" id="cases"></div>
+  </div>
+
+  <div class="bar"><i id="barFill"></i></div>
+
+  <div class="main">
+    <!-- 左栏 -->
+    <div class="col">
+      <div class="card">
+        <div class="card-h">① 正在执行的这一行</div>
+        <div class="card-b">
+          <div class="curline" id="curline">—</div>
+          <div class="why" id="why">按「播放」或「下一步」开始。</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h">完整代码（当前行高亮）</div>
+        <pre class="code" id="codeMini"></pre>
+      </div>
+    </div>
+
+    <!-- 箭头 -->
+    <div class="arrow" id="arrow">
+      <div class="glyph" id="arrowGlyph">→</div>
+      <div class="lab" id="arrowLab"></div>
+    </div>
+
+    <!-- 右栏 -->
+    <div class="col">
+      <div class="card">
+        <div class="card-h">② 这行代码造成的状态变化</div>
+        <div class="card-b">
+          <div class="banner" id="banner">
+            <div class="bn-left">
+              <div class="bn-label">本次尝试的公共前后缀长度</div>
+              <div class="bn-main">j = <span class="bn-big" id="bannerJ">—</span>
+                <span class="bn-sub" id="bannerSub">（从最长开始，失败则 −1 重试）</span>
+              </div>
+            </div>
+            <div class="bn-mid">
+              <div class="bn-label">本次查找的子串</div>
+              <div class="bn-sub-str" id="bannerSubstr">—</div>
+            </div>
+            <div class="bn-right">
+              <div class="bn-label">目标位置</div>
+              <div class="bn-main2">i = <span id="bannerI">—</span></div>
+            </div>
+          </div>
+          <div id="strBlock"></div>
+          <div class="rangebox" id="rangeBox"></div>
+
+          <div class="cmp" id="cmpBlock">
+            <div class="cmp-title" id="cmpTitle">前后缀对比（蓝＝前缀，紫＝后缀）</div>
+            <div id="cmpRows"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h">next 数组（绿＝已确定）</div>
+        <div class="card-b"><div class="nextarr" id="nextArr"></div></div>
+      </div>
+      <div class="stat" id="statRow"></div>
+    </div>
+  </div>
+
+  <!-- 思路核心卡 -->
+  <div class="card idea">
+    <div class="card-h">思路核心：每轮查哪个子串、为什么「从大到小」试 j</div>
+    <div class="card-b" id="ideaBox">
+      <div class="idea-row" data-k="outer">
+        <div class="n">1</div>
+        <div class="t"><span class="badge">前提</span>外层 <code>i</code> 从左到右：第 i 轮处理的子串是 <code>T[0..i]</code>（例如 T="abca"：i=1 查「ab」，i=2 查「abc」，i=3 查「abca」），对它求 <code>next[i]</code>（<b>最长</b>公共前后缀长度）。</div>
+      </div>
+      <div class="idea-row" data-k="inner">
+        <div class="n">2</div>
+        <div class="t">内层 <code>j = i → 1</code> 递减：要求「最长」，就从最大可能长度往下试，<b>第一个通过验证的 j 就是答案</b>，试到就 <code>break</code>。</div>
+      </div>
+      <div class="idea-row" data-k="verify">
+        <div class="n">3</div>
+        <div class="t">验证用双指针 <code>x, y</code>：<code>x</code> 走前缀 <code>0..j-1</code>，<code>y</code> 走后缀 <code>i-j+1..i</code>，逐字符比对，一旦不等就 <code>flag=1</code> 失败。</div>
+      </div>
+      <div class="idea-row" data-k="accept">
+        <div class="n">4</div>
+        <div class="t">整段比完 <code>flag</code> 仍为 0 ⇒ 长度 j 合法 ⇒ 写入 <code>next[i]</code> 并跳出内层。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="verdict" id="verdict">—</div>
+</div>
+
+<script>
+/* ============ 用例 ============ */
+const CASES = [
+  { s:"abca",      label:"abca",      note:"用户示例：依次查 ab / abc / abca" },
+  { s:"abab",      label:"abab",      note:"最短且能体现「缩 j 重试」" },
+  { s:"aabaabaaa", label:"aabaabaaa", note:"有回退、有成功，步数较多" },
+  { s:"abcabc",    label:"abcabc",    note:"前缀逐步变长" },
+  { s:"abac",      label:"abac",      note:"长 j 失败，缩到较短 j" },
+];
+
+/* ============ 复刻用户代码 ============ */
+function buildTimeline(s){
+  const n = s.length;
+  const nextArr = new Array(n).fill(0);
+  const steps = [];
+
+  // 快照只返回容器状态
+  const snap = () => ({ nextArr: nextArr.slice(), n });
+
+  // 第 0 步：初始化
+  steps.push({
+    phase:0, i:null, j:null, x:null, y:null, line:"init", kind:"init",
+    title:"nextArr = [0]*n", 
+    text:"初始化 next 数组全为 0。next[0] 规定为 0（长度 1 的串没有真前后缀）。第 0 位直接保留 0，从 i=1 开始算。",
+    pfx:[], sfx:[], cur:null, curKind:"init",
+    ...snap()
+  });
+
+  for (let i = 1; i < n; i++){
+    // 外层：进入位置 i
+    steps.push({
+      phase:1, i, j:null, x:null, y:null, line:"forI", kind:"outer",
+      title:"for i = " + i,
+      text:"第 " + i + " 轮：本次要查找的子串是 T[0.." + i + "] = 「" + s.slice(0,i+1) + "」，在它里面找最长的公共前后缀长度，作为 next[" + i + "]。",
+      pfx:[], sfx:[], cur:i, curKind:"cur",
+      ...snap()
+    });
+
+    let accepted = false;
+    for (let j = i; j >= 1; j--){
+      // 内层：选定候选 j
+      const pEnd = j - 1;           // 前缀 x: 0..j-1
+      const sStart = i + 1 - j;     // 后缀 y: sStart..i
+      steps.push({
+        phase:2, i, j, x:0, y:sStart, line:"forJ", kind:"inner",
+        title:"j = " + j,
+        text:"先试最长的候选 j=" + j + "：前缀取 pat[0.." + pEnd + "]，后缀取 pat[" + sStart + ".." + i + "]，长度都是 " + j + "。开始逐字符比对。",
+        pfx: range(0, pEnd), sfx: range(sStart, i), cur:null, curKind:"inner",
+        ...snap()
+      });
+
+      let flag = 0, x = 0, y = sStart;
+      while (x < i && y <= i){
+        // 比较一步
+        const eq = s[x] === s[y];
+        steps.push({
+          phase:3, i, j, x, y, line:"whileCmp", kind: eq ? "cmpOk" : "cmpBad",
+          title:"pat[" + x + "] vs pat[" + y + "]",
+          text: eq
+            ? "pat[" + x + "]=「" + s[x] + "」 与 pat[" + y + "]=「" + s[y] + "」相等，x、y 同时 +1，继续比。"
+            : "pat[" + x + "]=「" + s[x] + "」 与 pat[" + y + "]=「" + s[y] + "」不等，flag=1 并 break —— 这个 j=" + j + " 不成立。",
+          pfx: range(0, pEnd), sfx: range(sStart, i),
+          cur:null, curKind: eq ? "matchOk" : "matchBad",
+          mpx: eq ? x : null, mpy: eq ? y : null,
+          badx: eq ? null : x, bady: eq ? null : y,
+          matched: eq ? range(0, x) : range(0, x-0),
+          ...snap()
+        });
+        if (eq){ x++; y++; } else { flag = 1; break; }
+      }
+
+      if (flag === 0){
+        nextArr[i] = j;
+        accepted = true;
+        steps.push({
+          phase:4, i, j, x, y, line:"write", kind:"write",
+          title:"nextArr[" + i + "] = " + j,
+          text:"整个 j=" + j + " 的前后缀全部匹配成功（flag 仍为 0）⇒ 这就是最长的公共前后缀。写入 next[" + i + "]=" + j + "，break 跳出内层。",
+          pfx: range(0, pEnd), sfx: range(sStart, i), cur:null, curKind:"write",
+          ...snap()
+        });
+        break;
+      } else {
+        steps.push({
+          phase:3, i, j, x, y, line:"nextJ", kind:"retry",
+          title:"j 缩小：j = " + (j-1),
+          text:"j=" + j + " 验证失败，缩减长度，试 j=" + (j-1) + "。长度越短越容易匹配，所以总能试到。",
+          pfx:[], sfx:[], cur:null, curKind:"retry",
+          ...snap()
+        });
+      }
+    }
+    if (!accepted){
+      steps.push({
+        phase:4, i, j:null, x:null, y:null, line:"zero", kind:"zero",
+        title:"nextArr[" + i + "] 保持 0",
+        text:"所有 j 都试完了仍没匹配上 ⇒ 不存在公共前后缀，next[" + i + "] 保持 0。",
+        pfx:[], sfx:[], cur:null, curKind:"zero",
+        ...snap()
+      });
+    }
+  }
+
+  steps.push({
+    phase:5, i:null, j:null, x:null, y:null, line:"ret", kind:"done",
+    title:"return nextArr",
+    text:"全部位置处理完毕，返回 next 数组。",
+    pfx:[], sfx:[], cur:null, curKind:"done",
+    ...snap()
+  });
+
+  return steps;
+}
+function range(a,b){ const r=[]; for(let k=a;k<=b;k++) r.push(k); return r; }
+
+/* ============ 代码行 ============ */
+const CODE = [
+  {id:"init",   txt:"nextArr = [0]*n"},
+  {id:"forI",   txt:"for i in range(1, len(pattStr)):"},
+  {id:"forJ",   txt:"    for j in range(i, 0, -1):"},
+  {id:"setxy",  txt:"        x = 0;  y = i + 1 - j;  flag = 0"},
+  {id:"whileCmp",txt:"        while x < i and y <= i:  # 比较 pat[x] 与 pat[y]"},
+  {id:"nextJ",  txt:"            else: flag=1; break   # 不等 → 缩 j"},
+  {id:"write",  txt:"        if flag == 0: nextArr[i] = j; break"},
+  {id:"zero",   txt:"    # 无匹配 → nextArr[i] 保持 0"},
+  {id:"ret",    txt:"return nextArr"},
+];
+
+/* ============ 状态 ============ */
+let cur = 0, steps = [], playing = false, speed = 1, timer = null, caseIdx = 1, lastJ = undefined;
+
+/* ============ 渲染 ============ */
+const $ = id => document.getElementById(id);
+
+function kindClass(k){
+  if (k==="write") return "k-write";
+  if (k==="cmpOk") return "k-ok";
+  if (k==="cmpBad") return "k-write";
+  if (k==="retry") return "k-amber";
+  if (k==="done") return "k-ok";
+  return "";
+}
+function lineClass(st){
+  if (st.kind==="write") return "onw";
+  if (st.kind==="cmpOk" || st.kind==="done") return "onok";
+  if (st.kind==="cmpBad") return "onw";
+  if (st.kind==="retry" || st.kind==="zero") return "on";
+  return "on";
+}
+
+function render(){
+  const st = steps[cur];
+  if (!st) return;
+
+  // 当前行
+  const lineTxt = CODE.find(c=>c.id===st.line);
+  $("curline").className = "curline " + kindClass(st.kind);
+  $("curline").textContent = st.line==="setxy" ? "x=0, y=" + (st.y==null?"?":st.y) + ", flag=0" : st.title;
+  $("why").innerHTML = st.text;
+
+  // 代码高亮
+  let html = "";
+  const curCls = lineClass(st);
+  CODE.forEach(c=>{
+    const cls = c.id===st.line ? curCls : "";
+    let t = c.txt.replace(/  #.*$/, m=>'<span class="cm">'+m+'</span>');
+    html += '<span class="ln ' + cls + '">' + t + '</span>';
+  });
+  $("codeMini").innerHTML = html;
+
+  // 箭头
+  const ag = $("arrow"), agl = $("arrowGlyph"), lab = $("arrowLab");
+  ag.className = "arrow"; 
+  let glyph = "→", label = "执行这行";
+  if (st.kind==="cmpOk"){ glyph="⇄"; label="比对成功"; ag.classList.add("hot"); }
+  else if (st.kind==="cmpBad"){ glyph="✕"; label="比对失败"; ag.classList.add("hotw"); }
+  else if (st.kind==="write"){ glyph="↓"; label="写入 next"; ag.classList.add("hotw"); }
+  else if (st.kind==="retry"){ glyph="⟲"; label="缩小 j 重试"; ag.classList.add("hot"); }
+  else if (st.kind==="done"){ glyph="✓"; label="完成"; ag.classList.add("hot"); }
+  else if (st.kind==="inner"){ glyph="→"; label="选定候选 j"; }
+  agl.textContent = glyph; lab.textContent = label;
+
+  // 字符串行
+  renderStr(st);
+  // 尝试长度 banner
+  renderBanner(st, lastJ); lastJ = st.j;
+  // 当前匹配范围
+  renderRange(st);
+  // 对比行
+  renderCmp(st);
+  // next 数组
+  renderNext(st);
+  // 状态
+  renderStat(st);
+  // 进度
+  $("barFill").style.width = ((cur+1)/steps.length*100) + "%";
+  // 核心卡
+  renderIdea(st);
+  // 结论
+  renderVerdict(st);
+
+  $("btnPrev").disabled = cur<=0;
+  $("btnNext").disabled = cur>=steps.length-1;
+}
+
+function renderStr(st){
+  const s = CASES[caseIdx].s;
+  let h = '<div class="strrow">';
+  for (let k=0;k<s.length;k++){
+    let cls = "ch";
+    if (st.pfx && st.pfx.includes(k)) cls += " pfx";
+    if (st.sfx && st.sfx.includes(k)) cls += " sfx";
+    if (st.cur===k) cls += " cur";
+    if (st.mpx===k || st.mpy===k) cls += " match";
+    if (st.badx===k || st.bady===k) cls += " bad";
+    h += '<div class="cellw"><div class="'+cls+'">'+s[k]+'</div><div class="idx">'+k+'</div></div>';
+  }
+  h += '</div>';
+  $("strBlock").innerHTML = h;
+}
+
+function renderRange(st){
+  const s = CASES[caseIdx].s;
+  const box = $("rangeBox");
+  if (st.line!=="forJ" && st.line!=="whileCmp"){
+    box.innerHTML = '<span class="rl">当前匹配范围：</span><span style="color:#98a2b3">（本步无逐字符匹配）</span>';
+    return;
+  }
+  const j = st.j, i = st.i;
+  const pEnd = j-1, sStart = i+1-j;
+  const pStr = s.slice(0, j);
+  const sStr = s.slice(sStart, i+1);
+  box.innerHTML =
+    '<span class="rl">当前匹配范围：</span>' +
+    '<span class="rngchip pfx">前缀 pat[0..'+pEnd+'] = "'+pStr+'"　（含首字符 pat[0]）</span>' +
+    '<span class="lnk">⟷</span>' +
+    '<span class="rngchip sfx">后缀 pat['+sStart+'..'+i+'] = "'+sStr+'"　（含末字符 pat['+i+']）</span>';
+}
+
+function renderBanner(st, prevJ){
+  const b = $("banner");
+  b.className = "banner";
+  let cls = "";
+  if (st.kind==="inner") cls="try";
+  else if (st.kind==="write") cls="ok";
+  else if (st.kind==="cmpBad") cls="bad";
+  else if (st.kind==="retry") cls="next";
+  if (cls) b.classList.add(cls);
+
+  const bj = $("bannerJ");
+  bj.textContent = st.j==null ? "—" : st.j;
+  $("bannerI").textContent = st.i==null ? "—" : st.i;
+
+  // 本次查找的子串：模式串里正在处理的那一段 T[0..i]
+  const s = CASES[caseIdx].s;
+  const subEl = $("bannerSubstr");
+  if (st.i==null){
+    subEl.innerHTML = '<span class="qq">—</span>';
+  } else {
+    const cur = s.slice(0, st.i+1);
+    subEl.innerHTML = '"' + cur + '"<span class="qq">　= T[0..'+st.i+']</span>';
+    if (st.kind==="outer"){
+      subEl.classList.remove("pulse"); void subEl.offsetWidth; subEl.classList.add("pulse");
+    }
+  }
+
+  // 提示语（随状态变化）
+  const sub = $("bannerSub");
+  if (st.j==null){
+    sub.textContent = st.kind==="init" ? "（还没有开始试）" : "（本位置已结束）";
+  } else if (st.kind==="inner"){
+    sub.textContent = "← 从最长开始试";
+  } else if (st.kind==="cmpOk"){
+    sub.textContent = "验证中：pat["+st.x+"] 与 pat["+st.y+"] 相等";
+  } else if (st.kind==="cmpBad"){
+    sub.textContent = "j="+st.j+" 失败，下一步 j="+(st.j-1);
+  } else if (st.kind==="retry"){
+    sub.textContent = "← 缩小后重试";
+  } else if (st.kind==="write"){
+    sub.textContent = "✓ 这是最长的合法长度";
+  } else if (st.kind==="zero"){
+    sub.textContent = "所有长度都失败 → next[i]=0";
+  } else {
+    sub.textContent = "";
+  }
+
+  // j 变化时脉冲
+  if (prevJ !== st.j){
+    bj.classList.remove("pulse");
+    void bj.offsetWidth;
+    bj.classList.add("pulse");
+  }
+}
+
+function renderCmp(st){
+  if (st.line!=="whileCmp" && st.line!=="forJ"){
+    $("cmpTitle").innerHTML = "前后缀对比（蓝＝前缀，紫＝后缀）";
+    $("cmpRows").innerHTML = '<div class="blank">（当前步骤不做逐字符比对）</div>';
+    return;
+  }
+  const s = CASES[caseIdx].s;
+  const j = st.j;
+  const pEnd = j-1, sStart = st.i + 1 - j;
+  $("cmpTitle").innerHTML = '逐字符比对：<b style="color:#2563eb">前缀 pat[0..'+pEnd+']</b>（首字符固定为 pat[0]） vs <b style="color:#7c3aed">后缀 pat['+sStart+'..'+st.i+']</b>（末字符固定为 pat['+st.i+']）　长度 j = <b style="color:#e11d48">'+j+'</b>';
+
+  // 前缀行：左侧留空对齐，使 pat[0] 与后缀起点上下对齐
+  let p = '<div class="cmp-line"><span class="tag p">前缀</span><div class="strrow">';
+  for (let k=0;k<sStart;k++) p += '<div class="cellw"><div class="ph"></div></div>';
+  for (let k=0;k<j;k++){
+    const pos = k;
+    let cls="ch";
+    if (st.mpx===pos) cls+=" match";
+    if (st.badx===pos) cls+=" bad";
+    if (st.matched && st.matched.includes(pos)) cls+=" matchdone";
+    p += '<div class="cellw"><div class="'+cls+'">'+s[pos]+'</div><div class="idx">'+pos+'</div></div>';
+  }
+  p += '</div></div>';
+  // 后缀行
+  let q = '<div class="cmp-line"><span class="tag s">后缀</span><div class="strrow">';
+  for (let k=0;k<sStart;k++) q += '<div class="cellw"><div class="ph"></div></div>';
+  for (let k=0;k<j;k++){
+    const pos = sStart + k;
+    let cls="ch";
+    if (st.mpy===pos) cls+=" match";
+    if (st.bady===pos) cls+=" bad";
+    if (st.matched && st.matched.includes(k)) cls+=" matchdone";
+    q += '<div class="cellw"><div class="'+cls+'">'+s[pos]+'</div><div class="idx">'+pos+'</div></div>';
+  }
+  q += '</div></div>';
+  $("cmpRows").innerHTML = p + q;
+}
+
+function renderNext(st){
+  let h = "";
+  for (let k=0;k<st.n;k++){
+    const filled = st.nextArr[k]!==0 || k===0;
+    const isCur = st.i===k;
+    h += '<div class="nar '+(filled?"done":"")+' '+(isCur?"cur":"")+'">' +
+         '<div class="nv '+(filled?"filled":"")+'">'+st.nextArr[k]+'</div>' +
+         '<div class="ni">'+k+'</div></div>';
+  }
+  $("nextArr").innerHTML = h;
+}
+
+function renderStat(st){
+  const s = CASES[caseIdx].s;
+  let h = "";
+  h += '<span class="pill b">i = <b>'+(st.i==null?"—":st.i)+'</b></span>';
+  h += '<span class="pill">j = <b>'+(st.j==null?"—":st.j)+'</b></span>';
+  h += '<span class="pill">x = <b>'+(st.x==null?"—":st.x)+'</b></span>';
+  h += '<span class="pill">y = <b>'+(st.y==null?"—":st.y)+'</b></span>';
+  if (st.kind==="cmpBad") h += '<span class="pill r">flag = 1</span>';
+  else if (st.kind==="write") h += '<span class="pill g">匹配成功</span>';
+  $("statRow").innerHTML = h;
+}
+
+function renderIdea(st){
+  document.querySelectorAll(".idea-row").forEach(r=>r.classList.remove("on"));
+  let k = null;
+  if (st.kind==="outer" || st.kind==="inner" || st.kind==="init") k=null;
+  if (st.kind==="inner") k="inner";
+  else if (st.kind==="cmpOk" || st.kind==="cmpBad") k="verify";
+  else if (st.kind==="write") k="accept";
+  else if (st.kind==="outer") k="outer";
+  if (k){
+    const el = document.querySelector('.idea-row[data-k="'+k+'"]');
+    if (el) el.classList.add("on");
+  }
+}
+
+function renderVerdict(st){
+  const box = $("verdict");
+  if (st.kind==="done"){
+    const arr = st.nextArr.join(", ");
+    box.className = "verdict";
+    box.innerHTML = "✓ 结论：next = [" + arr + "]，与标准 KMP next 数组（最长公共前后缀）完全一致。暴力法复杂度约 O(n³)，KMP 的递推法可降到 O(n)。";
+  } else {
+    box.className = "verdict warn";
+    box.innerHTML = "思路小结：求「最长」公共前后缀，所以 j 从大到小试；双指针 x/y 逐字符验证；flag 记录是否失败。";
+  }
+}
+
+/* ============ 播放控制 ============ */
+function go(d){ cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+function play(){
+  if (playing){ pause(); return; }
+  if (cur>=steps.length-1){ cur=0; render(); }
+  playing = true; $("btnPlay").textContent = "⏸ 暂停";
+  timer = setInterval(()=>{
+    if (cur>=steps.length-1){ pause(); return; }
+    go(1);
+  }, 950/speed);
+}
+function pause(){ playing=false; $("btnPlay").textContent="▶ 播放"; clearInterval(timer); }
+
+function loadCase(idx){
+  caseIdx = idx; pause();
+  steps = buildTimeline(CASES[idx].s);
+  cur = 0; lastJ = undefined; render();
+  document.querySelectorAll("#cases button").forEach((b,i)=>b.classList.toggle("on", i===idx));
+  // 更新模式串显示头部
+}
+
+/* ============ 初始化 ============ */
+document.querySelectorAll("#cases button, #cases button").forEach(()=>{});
+const caseBox = $("cases");
+CASES.forEach((c,i)=>{
+  const b = document.createElement("button");
+  b.textContent = c.label;
+  b.title = c.note;
+  b.onclick = ()=>loadCase(i);
+  caseBox.appendChild(b);
+});
+
+$("btnPlay").onclick = play;
+$("btnPrev").onclick = ()=>{ pause(); go(-1); };
+$("btnNext").onclick = ()=>{ pause(); go(1); };
+$("btnReset").onclick = ()=>{ pause(); cur=0; render(); };
+document.querySelectorAll("#speedSeg button").forEach(b=>{
+  b.onclick = ()=>{
+    speed = parseFloat(b.dataset.sp);
+    document.querySelectorAll("#speedSeg button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");
+    if (playing){ pause(); play(); }
+  };
+});
+window.addEventListener("keydown", e=>{
+  if (e.key==="ArrowRight"){ pause(); go(1); e.preventDefault(); }
+  else if (e.key==="ArrowLeft"){ pause(); go(-1); e.preventDefault(); }
+  else if (e.key===" "){ play(); e.preventDefault(); }
+  else if (e.key==="r" || e.key==="R"){ pause(); cur=0; render(); }
+});
+
+loadCase(2);   // 默认 aabaabaaa
+
+/* ============ 自检 ============ */
+(function selfCheck(){
+  const NEED=["phase","i","j","line","kind","nextArr","n","title","text"];
+  const bad=[];
+  CASES.forEach((c,ci)=>buildTimeline(c.s).forEach((st,si)=>
+    NEED.forEach(k=>{ if(!(k in st)) bad.push(`用例${ci}(${c.s}) 第${si}步 缺 ${k}`); })));
+  // 正确性：与标准 next 对照
+  function nextRef(p){
+    const n=p.length, nx=new Array(n).fill(0);
+    for(let i=1;i<n;i++){
+      let k=nx[i-1];
+      while(k>0 && p[i]!==p[k]) k=nx[k-1];
+      if(p[i]===p[k]) k++;
+      nx[i]=k;
+    }
+    return nx;
+  }
+  CASES.forEach((c,ci)=>{
+    const fin = buildTimeline(c.s);
+    const got = fin[fin.length-1].nextArr.join(",");
+    const exp = nextRef(c.s).join(",");
+    if (got!==exp) bad.push(`用例${ci}(${c.s}) next=${got} 期望 ${exp}`);
+  });
+  if (bad.length) console.error("[自检未通过]\n"+bad.slice(0,20).join("\n"));
+  else console.log("[自检通过] 字段完整、next 全部正确");
+  window.__selfCheck = bad;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B+树交互实验室</title>
+<style>
+:root{
+  --bg:#f4f6fa; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+  --brand:#4f46e5; --brand2:#6366f1; --soft:#eef2ff; --ok:#16a34a; --okbg:#f0fdf4;
+  --err:#dc2626; --errbg:#fef2f2; --warn:#d97706; --warnbg:#fffbeb;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+head,title{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;transition:.15s;white-space:nowrap}
+button:hover:not(:disabled){border-color:#a5b4fc;background:#f8faff}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+button.primary:hover:not(:disabled){background:#4338ca;border-color:#4338ca}
+button.ghost{border-color:transparent;background:transparent}
+button.danger{color:var(--err);border-color:#fecaca}
+button.danger:hover:not(:disabled){background:var(--errbg);border-color:var(--err)}
+input,select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;outline:none}
+input:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+input{width:150px}
+.app{height:100vh;display:grid;grid-template-columns:minmax(0,1fr) 306px;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:12px 14px 14px}
+
+/* 顶栏 */
+.topbar{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px 14px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto;min-width:0}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--brand),#818cf8);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;box-shadow:0 4px 10px rgba(79,70,229,.28)}
+.brand h1{font-size:16px;margin:0;letter-spacing:.2px}
+.brand p{margin:0;font-size:11.5px;color:var(--muted)}
+.top-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.top-actions button{padding:6px 10px}
+.top-actions label{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.top-actions select{padding:6px 8px}
+.seg{display:flex;background:#f1f5f9;border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 13px;border-radius:7px;font-size:12.5px;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--brand);font-weight:700;box-shadow:0 1px 4px rgba(15,23,42,.12)}
+.seg button:hover:not(.on){background:transparent;color:var(--ink)}
+.vr{width:1px;height:22px;background:var(--line);margin:0 3px}
+
+/* 画布 */
+.stage-wrap{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.stage-head{padding:9px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;flex:none}
+.stage-head .info{font-size:12.5px;color:var(--muted);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;background:var(--soft);color:var(--brand);font-weight:600;font-size:11.5px}
+.pill.bad{background:var(--errbg);color:var(--err)}
+.pill.good{background:var(--okbg);color:var(--ok)}
+.hint{font-size:11.5px;color:#94a3b8}
+#stage{flex:1;width:100%;min-height:0;display:block;cursor:grab;touch-action:none;background:
+  radial-gradient(circle at 1px 1px,#dfe5ee 1px,transparent 0) 0 0/22px 22px,#fcfdff}
+#stage.grabbing{cursor:grabbing}
+.banner{flex:none;margin:10px 14px 0;padding:10px 13px;border-radius:10px;background:var(--errbg);border:1px solid #fecaca;color:#b91c1c;font-size:12.5px;display:flex;gap:10px;align-items:flex-start}
+.banner.ok{background:var(--okbg);border-color:#bbf7d0;color:#15803d}
+.banner.hidden{display:none}
+.banner .bico{font-size:15px;line-height:1.2}
+.banner .bbody{flex:1;min-width:0}
+.banner b{font-weight:700}
+.banner ul{margin:7px 0 0;padding-left:18px;max-height:110px;overflow:auto}
+.banner li{margin:2px 0}
+.banner .btoggle{border:0;background:transparent;color:inherit;text-decoration:underline;padding:0 2px;font-size:12px}
+.banner .bclose{border:0;background:transparent;color:inherit;font-size:16px;padding:0 2px;line-height:1}
+
+/* 回放条 */
+.replay{flex:none;border-top:1px solid var(--line);background:#fafbff;padding:9px 14px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.replay.hidden{display:none}
+.replay .rtext{flex:1;min-width:180px;font-size:12.5px;color:var(--ink)}
+.replay .rtext b{color:var(--brand)}
+.replay .rnum{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rprog{height:4px;background:#e8ecf7;border-radius:3px;flex-basis:100%;overflow:hidden;margin-top:2px}
+.rprog i{display:block;height:100%;background:var(--brand);border-radius:3px;transition:width .18s}
+
+/* 右栏 */
+.side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px 13px;flex:none}
+.card h2{margin:0 0 10px;font-size:13px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.card h2 .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--okbg);color:var(--ok)}
+.card h2 .badge.bad{background:var(--errbg);color:var(--err)}
+.rule{display:flex;gap:9px;padding:3.5px 0;border-bottom:1px dashed #eef2f7;font-size:12px;align-items:flex-start}
+#ruleList{max-height:262px;overflow:auto;scrollbar-width:thin}
+.rule:last-child{border-bottom:0}
+.rule .ic{flex:none;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;margin-top:1px;background:var(--okbg);color:var(--ok)}
+.rule.bad .ic{background:var(--errbg);color:var(--err)}
+.rule .rt{flex:1;min-width:0}
+.rule .rn{font-weight:600;color:var(--ink)}
+.rule.bad .rn{color:#b91c1c}
+.rule .rd{color:var(--muted);font-size:11px;line-height:1.35;margin-top:0;word-break:break-all}
+.rule.bad .rd{color:#dc2626}
+.stepbox{font-size:12px;color:var(--muted);min-height:34px;max-height:132px;overflow:auto;scrollbar-width:thin}
+.stepbox .big{font-size:13px;color:var(--ink);font-weight:600;margin-bottom:4px}
+.codebox{margin:8px 0 0;background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:6px;font:11px/1.55 ui-monospace,Consolas,"Courier New",monospace;overflow:auto;max-height:124px;white-space:pre-wrap;word-break:break-all;color:#64748b;scrollbar-width:thin}
+.codebox .ln{display:block;padding:0 7px;border-radius:4px}
+.codebox .ln.on{background:#e0e7ff;color:#3730a3;font-weight:700}
+.codebox .ln .no{display:inline-block;width:30px;color:#a3aec2;user-select:none}
+.loglist{max-height:172px;overflow:auto;font-size:11.5px}
+.logrow{padding:5px 0;border-bottom:1px dashed #eef2f7;display:flex;gap:7px;color:var(--muted)}
+.logrow:last-child{border:0}
+.logrow .t{color:#a3aec2;flex:none;font-variant-numeric:tabular-nums}
+.logrow.e{color:#dc2626}.logrow.s{color:#15803d}.logrow.w{color:#b45309}
+
+/* 手动分裂工作台（上溢后出现，槽与卡片全是拖拽目标） */
+.bench{flex:none;border-top:1px solid #fde68a;background:#fffcf3;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;animation:benchIn .18s ease-out}
+.bench.hidden{display:none}
+@keyframes benchIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.bench-h{font-weight:700;color:#b45309;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.bench-h .bstep{font-size:11px;font-weight:600;background:#fef3c7;color:#92400e;border-radius:12px;padding:2px 8px}
+.bslot{display:flex;align-items:center;gap:7px;border:2px dashed #fcd34d;background:#fffbeb;border-radius:10px;padding:5px 9px;min-height:40px;min-width:154px;transition:.15s}
+.bslot.drop{border-color:var(--brand);background:#eef2ff;transform:scale(1.02)}
+.bslot .blb{font-size:11px;color:#b45309;font-weight:700;white-space:nowrap}
+.bslot .bval{font:600 12.5px ui-monospace,Consolas,monospace;color:#b6bfd0;white-space:nowrap}
+.sp-chip{cursor:grab;user-select:none;touch-action:none;background:#fff;border:1.5px solid var(--warn);color:#92400e;border-radius:8px;padding:4px 9px;font:700 13px ui-monospace,Consolas,monospace;box-shadow:0 2px 6px rgba(180,83,9,.14);white-space:nowrap;display:inline-block}
+.sp-chip:hover{background:#fef3c7;transform:translateY(-1px)}
+.sp-chip:active{cursor:grabbing}
+.bench-tip{flex:1;min-width:200px;color:#92400e;font-size:11.5px;line-height:1.45}
+.bench-tip b{color:#b45309}
+.node.splitting .node-bg{stroke:var(--warn);stroke-width:2.6;stroke-dasharray:6 4;fill:#fffdf5}
+.node .split-mark{font:700 9px sans-serif;fill:#b45309;pointer-events:none;user-select:none}
+
+/* 键值托盘 / 删除区 / 拖拽 */
+.tray{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:9px 13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tray-head{display:flex;align-items:center;gap:8px;flex:none}
+.tray-title{font-size:12.5px;font-weight:700;white-space:nowrap}
+.tray-sub{font-size:11px;color:#a3aec2;white-space:nowrap}
+.tray-head input{width:158px;padding:5px 9px;font-size:12px}
+.tray-cards{display:flex;gap:6px;overflow-x:auto;padding:4px 2px;flex:1;min-width:0;scrollbar-width:thin}
+.keycard{flex:none;min-width:40px;height:36px;padding:0 10px;border-radius:8px;background:var(--soft);border:1.5px solid #c7d2fe;color:var(--brand);font:700 14px ui-monospace,Consolas,monospace;display:grid;place-items:center;cursor:grab;user-select:none;touch-action:none;transition:transform .12s,background .12s}
+.keycard:hover{background:#e0e7ff;border-color:var(--brand);transform:translateY(-2px)}
+.keycard:active{cursor:grabbing}
+.keycard.used{background:#f8fafc;border-color:#e2e8f0;color:#a3aec2}
+.tray-legend{flex-basis:100%;display:flex;gap:15px;flex-wrap:wrap;font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:7px}
+.tray-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lg{width:8px;height:8px;border-radius:3px;display:inline-block;flex:none}
+.lg.insert{background:var(--brand)}.lg.del{background:var(--err)}.lg.move{background:var(--warn)}.lg.layout{background:#94a3b8}.lg.ptr{background:#0891b2}
+.trash{position:absolute;right:16px;bottom:16px;width:136px;padding:9px 8px;border:2px dashed #fca5a5;border-radius:12px;background:#fff8f8;color:#dc2626;text-align:center;transition:.15s;z-index:3;user-select:none}
+.trash .trash-ico{font-size:23px;font-weight:700;line-height:1}
+.trash .trash-txt{font-size:12px;font-weight:700;margin-top:2px;line-height:1.35}
+.trash small{display:block;font-weight:400;font-size:10.5px;color:#ef8a8a;margin-top:2px}
+.trash.hot{background:#fee2e2;border-color:var(--err);transform:scale(1.06);box-shadow:0 8px 22px rgba(220,38,38,.22)}
+/* 手动分裂工作台 / 回放条出现时，把删除区上移，避免浮层压住底部条 */
+.bench:not(.hidden) ~ #trash{bottom:88px}
+.stage-wrap:has(#replayBar:not(.hidden)) #trash{bottom:70px}
+.ghost{position:fixed;left:0;top:0;z-index:999;pointer-events:none;transform:translate(16px,-52%);display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.ghost *{pointer-events:none}
+.ghost.hidden{display:none}
+.ghostVal{min-width:46px;height:40px;padding:0 11px;border-radius:9px;background:var(--brand);color:#fff;font:700 16px ui-monospace,Consolas,monospace;display:grid;place-items:center;box-shadow:0 8px 22px rgba(79,70,229,.42)}
+.ghostTip{background:#1e293b;color:#fff;font-size:11.5px;padding:5px 9px;border-radius:7px;white-space:nowrap;box-shadow:0 6px 16px rgba(15,23,42,.22)}
+.ghostTip.bad{background:var(--err)}
+.node.drop .node-bg{stroke:var(--brand);stroke-width:3;fill:#f5f7ff}
+.cell.drop{fill:#c7d2fe;stroke:var(--brand);stroke-width:2}
+.cell.grabbed{opacity:.3}
+
+/* SVG */
+.node{cursor:grab}
+.node.dragging{cursor:grabbing}
+.node .node-bg{fill:#fff;stroke:#94a3b8;stroke-width:1.6;filter:drop-shadow(0 2px 3px rgba(15,23,42,.10));transition:stroke .15s}
+.node:hover .node-bg{stroke:var(--brand2)}
+.node.sel .node-bg{stroke:var(--brand);stroke-width:2.4}
+.node.err .node-bg{stroke:var(--err);stroke-width:2.4;fill:#fff7f7}
+.node.focus .node-bg{stroke:#f59e0b;stroke-width:2.6}
+.node .cell{fill:#fff;stroke:#e2e8f0;stroke-width:1}
+.node .cell.on{fill:var(--soft);stroke:var(--brand);stroke-width:1.8}
+.node .cell.hot{fill:#fff1f2;stroke:#fda4af}
+/* 过期索引键（删叶键后 keys[i] ≠ 子树最大键）：橙色虚线框 + 呼吸脉冲，提示把新最大键拖到这里 */
+.node .cell.stale{fill:#ffedd5;stroke:#f97316;stroke-width:2.6;stroke-dasharray:4 3;animation:staleBlink 1.1s ease-in-out infinite}
+@keyframes staleBlink{0%,100%{stroke:#f97316;fill:#ffedd5}50%{stroke:#ef4444;fill:#fee2e2}}
+.node .stale-mark{font:700 9.5px ui-monospace,Consolas,"Courier New",monospace;fill:#9a3412;pointer-events:none;user-select:none}
+.node .key-text{font:600 15px ui-monospace,Consolas,"Courier New",monospace;fill:#1e293b;pointer-events:none;user-select:none}
+.node .empty-text{font:12px sans-serif;fill:#cbd5e1;pointer-events:none;user-select:none}
+.node .tag{font:10px sans-serif;fill:#a3aec2;pointer-events:none;user-select:none}
+.node .errdot{fill:var(--err)}
+.edge{fill:none;stroke:#cbd5e1;stroke-width:1.8;transition:stroke .15s}
+.edge.hot{stroke:var(--brand2);stroke-width:2.4}
+/* 连线上可拖拽的孩子指针把手 */
+.ptr{cursor:grab}
+.ptr .ptr-hit{fill:transparent;pointer-events:all}
+.ptr .ptr-dot{fill:#ecfeff;stroke:#0891b2;stroke-width:1.8;transition:.15s}
+.ptr .ptr-txt{font:700 9.5px ui-monospace,Consolas,monospace;fill:#0e7490;pointer-events:none;user-select:none}
+.ptr:hover .ptr-dot{stroke:var(--brand);fill:#e0e7ff;stroke-width:2.4}
+.ptr.hot .ptr-dot{stroke:var(--warn);stroke-width:2.6;fill:#fffbeb}
+.ptr.hot .ptr-txt{fill:#b45309}
+.ptr.drop .ptr-dot{stroke:var(--brand);stroke-width:3;fill:#c7d2fe}
+.ptr.drop .ptr-txt{fill:var(--brand)}
+.lvline{stroke:#e2e8f0;stroke-width:1;stroke-dasharray:4 6}
+.lvtext{font:11px sans-serif;fill:#a3aec2;user-select:none}
+/* B+树：数据全在叶结点；内部结点只放索引键（叶键副本） */
+.node.leaf .node-bg{fill:#f0fdf4;stroke:#86efac}
+.node.leaf:hover .node-bg{stroke:var(--ok)}
+.node.leaf.err .node-bg{fill:#fff7f7}
+.node.idx .node-bg{fill:#f8fafc;stroke:#cbd5e1}
+.node .kind-tag{font:700 9px sans-serif;fill:#16a34a;pointer-events:none;user-select:none}
+.node.idx .kind-tag{fill:#64748b}
+/* 叶子之间的顺序链 */
+.link{fill:none;stroke:#f59e0b;stroke-width:2.2;stroke-dasharray:6 4;marker-end:url(#chainArrow)}
+.link.broken{stroke:#dc2626;stroke-dasharray:3 4}
+.link.hot{stroke:var(--brand);stroke-width:3}
+.linktxt{font:700 10px sans-serif;fill:#b45309;pointer-events:none;user-select:none}
+.chain{cursor:grab}
+.chain .chain-hit{fill:transparent;pointer-events:all}
+.chain .chain-dot{fill:#fffbeb;stroke:#f59e0b;stroke-width:1.8;transition:.15s}
+.chain .chain-txt{font:700 9px sans-serif;fill:#b45309;pointer-events:none;user-select:none}
+.chain:hover .chain-dot{stroke:var(--brand);fill:#e0e7ff;stroke-width:2.4}
+.chain.drop .chain-dot{stroke:var(--brand);stroke-width:3;fill:#c7d2fe}
+.chain.bad .chain-dot{stroke:var(--err);fill:#fef2f2;stroke-dasharray:3 2}
+.chain.bad .chain-txt{fill:var(--err)}
+.node.drop .node-bg{stroke:var(--brand)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="logo" style="font-size:16px">B+</span><div><h1>B+树交互实验室 · 严蔚敏版</h1><p>关键字个数 = 子树个数 · 纯拖拽操作 · 上溢后手动分裂 · 叶链可拖 · 实时规则校验</p></div></div>
+    <div class="top-actions">
+      <label>阶数 m
+        <select id="orderSel"><option>3</option><option>4</option><option selected>5</option><option>6</option></select>
+      </label>
+      <div class="seg" id="modeSeg">
+        <button data-mode="free" class="on">自由编辑</button>
+        <button data-mode="auto">自动维护</button>
+      </div>
+      <div class="seg" id="splitSeg" title="自由编辑模式下，插入导致结点上溢（超过 m 个键 / m 棵子树）时如何处理">
+        <button data-split="manual" class="on">上溢手动分裂</button>
+        <button data-split="error">仅报错</button>
+      </div>
+      <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer">
+        <input id="chainChk" type="checkbox" checked style="width:auto"> 显示叶链
+      </label>
+      <span class="vr"></span>
+      <button id="undoBtn" title="Ctrl+Z">撤销</button>
+      <button id="redoBtn" title="Ctrl+Shift+Z">重做</button>
+      <button id="layoutBtn">自动布局</button>
+      <button id="recoverBtn" class="danger" title="回到上一次合法的树">恢复合法</button>
+      <button id="resetBtn">示例树</button>
+      <button id="randBtn">随机生成</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <div class="stage-head">
+      <div class="info">
+        <span class="pill" id="orderPill">m = 5</span>
+        <span id="boundPill" class="pill">叶结点 3~5 键 · 索引结点 3~5 棵子树</span>
+        <span id="treeInfo">9 个结点 · 3 层 · 18 个数据键</span>
+        <span id="validPill" class="pill good">✓ 合法 B+树</span>
+        <span id="sepPill" class="pill hidden" style="background:#fffbeb;color:#b45309;border-color:#fcd34d"></span>
+      </div>
+      <span class="hint">绿色＝叶结点（存数据）· 灰色＝索引结点（存子树最大键副本，键数=子树数）· 橙色虚线＝叶链 · 上溢后按底部工作台手动分裂</span>
+    </div>
+    <div id="banner" class="banner hidden"></div>
+    <svg id="stage"><defs><marker id="chainArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M 0 1 L 9 5 L 0 9 z" fill="#f59e0b"/></marker></defs><g id="levelG"></g><g id="viewport"><g id="edgeG"></g><g id="chainG"></g><g id="nodeG"></g></g></svg>
+    <div id="splitBench" class="bench hidden">
+      <div class="bench-h">⚙ 手动分裂 <span class="bstep" id="benchStep">第 1 步</span></div>
+      <div class="bslot" id="slotUp" data-slot="up">
+        <span class="blb" id="upLabel">① ↑ 上升键（副本）</span><span class="bval" id="upVal">把键拖进来</span>
+      </div>
+      <div class="bslot" id="slotRight" data-slot="right">
+        <span class="blb">② → 新结点</span><span class="bval" id="rightVal">把右半键逐个拖进来</span>
+      </div>
+      <div class="bench-tip" id="benchTip"></div>
+    </div>
+    <div id="trash" class="trash" title="把键、孩子指针、叶链或整棵子树拖到这里删除">
+      <div class="trash-ico">×</div>
+      <div class="trash-txt">删除区<small>拖键 / 指针 / 子树</small></div>
+    </div>
+    <div id="replayBar" class="replay hidden">
+      <button id="rpFirst">⏮</button><button id="rpPrev">◀ 上一步</button>
+      <button id="rpPlay" class="primary">▶ 播放</button>
+      <button id="rpNext">下一步 ▶</button><button id="rpLast">⏭</button>
+      <button id="rpExit" class="ghost">结束演示</button>
+      <span class="rnum" id="rpNum">1 / 1</span>
+      <div class="rtext" id="rpText"></div>
+      <div class="rprog"><i id="rpProg"></i></div>
+    </div>
+  </main>
+
+  <aside class="side">
+    <section class="card">
+      <h2>B+树规则检查 <span class="badge" id="ruleBadge">10 / 10</span></h2>
+      <div id="ruleList"></div>
+    </section>
+    <section class="card">
+      <h2>当前步骤 <span id="codeTag" style="font-size:11px;color:#94a3b8;font-weight:400"></span></h2>
+      <div class="stepbox" id="stepBox"></div>
+      <pre class="codebox" id="codeBox"></pre>
+    </section>
+    <section class="card" style="flex:1;min-height:110px;display:flex;flex-direction:column">
+      <h2>操作记录</h2>
+      <div class="loglist" id="logList"></div>
+    </section>
+  </aside>
+
+  <footer class="tray">
+    <div class="tray-head">
+      <span class="tray-title">键值托盘</span>
+      <span class="tray-sub" id="paletteCount"></span>
+      <input id="newCardInput" placeholder="输入键值，回车加卡片" autocomplete="off">
+    </div>
+    <div class="tray-cards" id="paletteCards"></div>
+    <div class="tray-legend">
+      <span><i class="lg insert"></i><b>卡片 → 绿色叶结点</b>＝插入数据键（插到灰色索引结点会报错；上溢只报错不自动调整）</span>
+      <span><i class="lg move"></i><b>叶键 → 索引键格</b>＝用叶键副本同步该索引键（源叶不变，B+树特有）</span>
+      <span><i class="lg move"></i><b>手动分裂</b>：① 左半最大键→↑槽 ② 右半键逐个→→槽 ③ 新结点→父结点/画布 ④ ↔ 接回叶链</span>
+      <span><i class="lg ptr"></i><b>↔ 叶链把手 → 叶子</b>＝重接 next；<b>→ 另一个 ↔</b>＝交换；<b>→ 删除区</b>＝断开</span>
+      <span><i class="lg del"></i><b>键 → 删除区</b>＝删键；<b>结点 → 删除区</b>＝摘子树（父结点键保留）</span>
+      <span><i class="lg move"></i><b>键 → 另一叶结点</b>＝迁移数据键；<b>结点 → 空白</b>＝移动布局</span>
+      <span><i class="lg ptr"></i><b>P0/P1 指针</b>＝相邻合并 / 结点重挂载 / 把手互换（键不动）</span>
+      <span><i class="lg del"></i><b>P 指针 → 删除区</b>＝只摘指针及子树；<b>空根 → 删除区</b>＝子树升为新根（层数 -1）</span>
+      <span style="color:#a3aec2;margin-left:auto">卡片可反复拖用 · 拖回托盘＝取消 · 拖到删除区＝移除卡片</span>
+    </div>
+  </footer>
+</div>
+<div id="ghost" class="ghost hidden"><div class="ghostVal" id="ghostVal"></div><div class="ghostTip" id="ghostTip"></div></div>
+
+<script>
+/* ============================================================
+   B+树交互实验室 —— 单文件、零依赖（严蔚敏《数据结构》版 B+树）
+   m 阶 B+树：叶结点至多 m 个键、非根叶至少 ceil(m/2) 个键；
+              索引结点至多 m 棵子树、非根至少 ceil(m/2) 棵子树
+   · 关键特征：索引结点「关键字个数 = 子树个数」（keys.length === children.length）
+   · 数据键全部存放在叶结点；内部结点 keys[i] 只是第 i+1 棵子树的「最大关键字」副本
+   · 搜索路由：找第一个 keys[i] >= key 的位置 i，走 child[i]；key 大于所有键走最右孩子
+   · 叶分裂：左半最大键「复制」上升到父结点（原叶保留），右半键成新叶
+   · 内部结点分裂：右半子树分出，索引键按子树最大键重算（副本不下沉、不删除）
+   · 所有叶结点用 next 指针串成有序链，可拖拽重连
+   ============================================================ */
+'use strict';
+
+const CELL_W=44, CELL_H=40, PAD=8, NODE_H=CELL_H+PAD*2, MIN_W=60, LEVEL_H=130, SIB_GAP=30, TOP=76;
+let UID=1;
+const $=(s)=>document.querySelector(s);
+const esc=(s)=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const S={
+  m:5, root:null, mode:'free', splitPolicy:'manual',
+  selNode:null, selKey:-1,
+  scale:1, pan:{x:0,y:0},
+  hist:[], future:[], lastValid:null,
+  issues:[], ruleStates:[], errNodes:new Set(),
+  log:[], replay:null, rpTimer:null, rpCur:0,
+  bannerOpen:false, bannerType:'',
+  palette:[], pendingSep:null, split:null, showChain:true,
+  staleKeys:[]   /* 过期的索引键副本：{id,idx,cur,want}，删除叶键后自动高亮待同步 */
+};
+const minKeys=()=>Math.ceil(S.m/2);
+const maxKeys=()=>S.m;
+const minChild=()=>Math.ceil(S.m/2);
+const isLeaf=(n)=>!n || n.children.length===0;
+
+function newNode(keys,children){ return {id:UID++,keys:keys||[],children:children||[],nextId:null,fx:null,fy:null}; }
+function cloneTree(n){
+  if(!n) return null;
+  return {id:n.id,keys:n.keys.slice(),children:n.children.map(cloneTree),nextId:n.nextId,fx:n.fx,fy:n.fy};
+}
+function walkAll(n,fn,depth,parent,idx){
+  if(!n) return;
+  fn(n,depth||0,parent,idx);
+  n.children.forEach((c,i)=>walkAll(c,fn,(depth||0)+1,n,i));
+}
+function collectKeys(n){ const a=[]; walkAll(n,x=>a.push(...x.keys)); return a; }
+function nodeCount(n){ let c=0; walkAll(n,()=>c++); return c; }
+function findNode(n,id){ let r=null; walkAll(n,x=>{if(x.id===id)r=x;}); return r; }
+function nodeLabel(n){ return !n?'[空]':(n.keys.length? '['+n.keys.join(' | ')+']' : '[空]'); }
+
+/* ---------------- B+树专用：叶表 / 子树最小键 / 索引键 / 叶链 ---------------- */
+/* 从左到右（中序）的叶结点 */
+function leafList(root){
+  const a=[];
+  (function go(n){ if(!n)return; if(isLeaf(n)){a.push(n);return;} n.children.forEach(go); })(root);
+  return a;
+}
+/* 只统计叶结点里的数据键（内部键只是副本，不算数据） */
+function dataKeys(root){ const a=[]; leafList(root).forEach(n=>a.push(...n.keys)); return a; }
+/* 一棵子树的最大数据键：一路走最右孩子到叶（严蔚敏 B+树：索引键＝子树最大键） */
+function maxKeyOf(n){
+  if(!n)return undefined;
+  let x=n,guard=0;
+  while(!isLeaf(x)&&guard++<50)x=x.children[x.children.length-1];
+  return (x&&x.keys.length)?x.keys[x.keys.length-1]:undefined;
+}
+/* 一棵子树的最小数据键：一路走最左孩子到叶 */
+function minKeyOf(n){
+  if(!n)return undefined;
+  let x=n,guard=0;
+  while(!isLeaf(x)&&guard++<50)x=x.children[0];
+  return (x&&x.keys.length)?x.keys[0]:undefined;
+}
+/* 自动维护模式：重算所有内部结点的索引键，keys[i] = max(children[i])（严蔚敏：键数=子树数） */
+function refreshIndex(root){
+  (function go(n){
+    if(!n||isLeaf(n))return;
+    n.children.forEach(go);
+    const k=n.children.map(maxKeyOf);
+    if(k.every(v=>Number.isInteger(v)))n.keys=k;
+  })(root);
+}
+/* 按中序重建叶链（只在示例/随机/自动维护/恢复合法时调用；自由编辑绝不自动改链） */
+function rebuildChain(root){
+  const L=leafList(root);
+  L.forEach((n,i)=>{n.nextId=i<L.length-1?L[i+1].id:null;});
+}
+/* 叶链体检：从最左叶出发，必须不重不漏地按中序走完全部叶子，且最后一叶 next 为空 */
+function chainDiagnose(root){
+  const L=leafList(root),byId=new Map(L.map(n=>[n.id,n])),broken=new Set(),problems=[];
+  L.forEach(n=>{
+    const t=n.nextId;
+    if(t!==null&&t!==undefined&&!byId.has(t)){
+      problems.push(`叶 ${nodeLabel(n)} 的 next 指向的不是叶结点`);broken.add(n.id);
+    }
+  });
+  let cur=L.length?L[0]:null,seen=new Set(),order=[],guard=0,cycle=false;
+  while(cur&&guard++<=L.length+2){
+    if(seen.has(cur.id)){cycle=true;broken.add(cur.id);break;}
+    seen.add(cur.id);order.push(cur.id);
+    cur=(cur.nextId===null||cur.nextId===undefined)?null:byId.get(cur.nextId);
+  }
+  if(cycle)problems.push('叶链出现环，无法走到末尾');
+  L.forEach(n=>{if(!seen.has(n.id)){problems.push(`叶 ${nodeLabel(n)} 没被串进链表`);broken.add(n.id);}});
+  if(!cycle&&order.join(',')!==L.map(n=>n.id).join(','))
+    problems.push('叶链顺序与从左到右的叶结点顺序不一致（顺序访问会漏数据）');
+  if(cur===null&&L.length&&order.length===L.length&&!cycle){
+    const last=L[L.length-1];
+    if(last.nextId!==null&&last.nextId!==undefined){problems.push('最右叶的 next 应为空');broken.add(last.id);}
+  }
+  return {expected:L,order,problems,broken};
+}
+
+/* ---------------- 示例树：由叶子数据反推索引键，保证天然合法 ---------------- */
+function buildSample(groups,m){
+  let level=groups.map(g=>newNode(g.slice(),[]));
+  const F=Math.max(2,Math.ceil(m/2));
+  while(level.length>1){
+    /* 每组至少 2 个孩子，否则会出现只有 1 棵子树的内部结点（叶子不同层 / 根违规） */
+    let G=Math.min(Math.ceil(level.length/F),Math.max(1,Math.floor(level.length/2)));
+    const next=[];
+    if(G===1){
+      next.push(newNode(level.map(maxKeyOf),level));
+    }else{
+      const base=Math.floor(level.length/G),rem=level.length%G;
+      let p=0;
+      for(let g=0;g<G;g++){
+        const cnt=base+(g<rem?1:0),kids=level.slice(p,p+cnt);p+=cnt;
+        next.push(newNode(kids.map(maxKeyOf),kids));
+      }
+    }
+    level=next;
+  }
+  const root=level[0];
+  rebuildChain(root);
+  return root;
+}
+function sampleTree(m){
+  UID=1;
+  const nLeaf=m===3?4:(m===4?6:(m===5?6:9));
+  const per=m===3?2:(m===4?3:(m===5?3:4));
+  const groups=[];
+  for(let i=0;i<nLeaf;i++){
+    const a=[];for(let j=0;j<per;j++)a.push(3+i*10+j*2);
+    groups.push(a);
+  }
+  return buildSample(groups,m);
+}
+
+/* ---------------- 规则校验 ---------------- */
+const RULE_DEFS=[
+  {id:'R1',name:'关键字上界',okText:()=>`每个结点至多 ${maxKeys()} 个键（索引结点即 ${maxKeys()} 棵子树）`},
+  {id:'R2',name:'关键字下界',okText:()=>`非根结点至少 ${minKeys()} 个键（索引结点即 ${minKeys()} 棵子树）`},
+  {id:'R3',name:'根结点约束',okText:()=>'非叶根至少 2 棵子树，叶根至少 1 个数据键'},
+  {id:'R4',name:'结点内有序',okText:()=>'同一结点内关键字严格递增'},
+  {id:'R5',name:'叶键唯一',okText:()=>'叶结点里的数据键互不重复（索引键是副本，允许重名）'},
+  {id:'R6',name:'搜索树性质',okText:()=>'子树键落在 (左索引键, 本索引键] 区间'},
+  {id:'R7',name:'孩子数匹配',okText:()=>'索引结点孩子数 = 键数（严蔚敏：键数=子树数），叶结点无孩子'},
+  {id:'R8',name:'叶子同层',okText:()=>'所有叶结点处于同一层'},
+  {id:'R9',name:'索引键是副本',okText:()=>'内部 keys[i] 恰等于第 i+1 棵子树的最大数据键'},
+  {id:'R10',name:'叶链顺序',okText:()=>'全部叶子按中序串成 next 链，顺序一致'}
+];
+function validate(root){
+  const bad={}; RULE_DEFS.forEach(r=>bad[r.id]=[]);
+  const errNodes=new Set();
+  const push=(rid,msg,ids)=>{ bad[rid].push(msg); (ids||[]).forEach(i=>errNodes.add(i)); };
+  if(!root){ return {issues:[],ruleStates:RULE_DEFS.map(r=>({...r,bad:[],ok:true})),errNodes}; }
+  const seen=new Set(), leaves=[];
+  walkAll(root,(n,depth)=>{
+    const L=nodeLabel(n), ids=[n.id];
+    if(isLeaf(n)){
+      if(n.keys.length>maxKeys())
+        push('R1',`叶结点 ${L} 上溢：有 ${n.keys.length} 个键，${S.m} 阶 B+树最多 ${maxKeys()} 个`,ids);
+    }else{
+      if(n.children.length>maxKeys())
+        push('R1',`索引结点 ${L} 上溢：有 ${n.children.length} 棵子树，${S.m} 阶最多 ${maxKeys()} 棵`,ids);
+      else if(n.keys.length>maxKeys())
+        push('R1',`索引结点 ${L} 上溢：有 ${n.keys.length} 个键，${S.m} 阶最多 ${maxKeys()} 个`,ids);
+    }
+    if(n.keys.some(k=>!Number.isInteger(k)))
+      push('R4',`结点 ${L} 含非整数键 ${n.keys.filter(k=>!Number.isInteger(k)).join('、')}`,ids);
+    for(let i=1;i<n.keys.length;i++)
+      if(n.keys[i]<=n.keys[i-1])
+        push('R4',`结点 ${L} 内键序错乱：${n.keys[i-1]} 不小于 ${n.keys[i]}`,ids);
+    if(depth>0){
+      if(isLeaf(n)){
+        if(n.keys.length<minKeys())
+          push('R2',`叶结点 ${L} 下溢：只有 ${n.keys.length} 个键，非根结点至少 ${minKeys()} 个`,ids);
+      }else if(n.children.length<minChild()){
+        push('R2',`索引结点 ${L} 下溢：只有 ${n.children.length} 棵子树，非根结点至少 ${minChild()} 棵`,ids);
+      }
+    }
+    if(n.children.length===0) leaves.push(depth);
+    else if(n.children.length!==n.keys.length)
+      push('R7',`结点 ${L} 有 ${n.keys.length} 个键却有 ${n.children.length} 个孩子（严蔚敏 B+树：关键字个数 = 子树个数，应为 ${n.keys.length} 个）`,ids);
+    if(seen.has(n.id)) push('R6',`结点 ${L} 被重复引用，结构出现环`,ids);
+    seen.add(n.id);
+  });
+  /* 根约束：B+树允许根就是一片叶子，但内部根至少 2 棵子树 */
+  if(isLeaf(root)){
+    if(root.keys.length===0)
+      push('R3','根是叶结点却没有数据键（空树应为 null）',[root.id]);
+  }else{
+    if(root.keys.length===0 && root.children.length>0)
+      push('R3','根结点没有索引键，不能拥有子树',[root.id]);
+    if(root.children.length===1)
+      push('R3','非叶根只有 1 棵子树，请把它拖到删除区让子树升为新根（层数 -1）',[root.id]);
+    if(root.children.length>S.m)
+      push('R1',`根有 ${root.children.length} 棵子树，${S.m} 阶 B+树最多 ${S.m} 棵`,[root.id]);
+  }
+  /* 数据键唯一：只查叶子；内部结点的键是副本，不参与 */
+  const dk=dataKeys(root), dup=[...new Set(dk.filter((k,i)=>dk.indexOf(k)!==i))];
+  if(dup.length) push('R5',`叶结点里的数据键重复：${dup.join('、')}`,[]);
+  /* 搜索树性质：keys[i] = max(children[i])，故 children[i] 的键应落在 (keys[i-1], keys[i]] */
+  (function chk(n,lo,hi){
+    if(!n) return;
+    if(isLeaf(n)){
+      n.keys.forEach(k=>{
+        if(!(k>lo && k<=hi))
+          push('R6',`键 ${k} 不在区间 (${lo===-Infinity?'-∞':lo}, ${hi===Infinity?'+∞':hi}] 内，破坏搜索树性质`,[n.id]);
+      });
+      return;
+    }
+    /* 孩子数与键数不匹配时，索引键区间本身已失去意义，不再向下递归，避免衍生出一串误导性的 R6 误报 */
+    if(n.children.length!==n.keys.length)return;
+    n.children.forEach((c,i)=>{
+      const a=i===0?lo:n.keys[i-1], b=n.keys[i];
+      chk(c,a,b);
+    });
+  })(root,-Infinity,Infinity);
+  /* 叶子同层 */
+  const lv=[...new Set(leaves)];
+  if(lv.length>1) push('R8',`叶结点出现在第 ${lv.join('、')} 层，B+树要求所有叶结点同层`,[]);
+  /* B+树核心：内部结点的每个索引键必须是「子树最大数据键」的副本 */
+  const dset=new Set(dk);
+  walkAll(root,n=>{
+    if(isLeaf(n)||n.children.length!==n.keys.length)return;
+    n.keys.forEach((k,i)=>{
+      const mv=maxKeyOf(n.children[i]);
+      if(mv!==k)
+        push('R9',`索引键 ${k} 应等于第 ${i+1} 棵子树的最大数据键 ${mv===undefined?'(空子树)':mv}：严蔚敏 B+树的内部键只是叶键副本，删/改叶键后要把新最大键拖到该键格上同步`,[n.id]);
+      else if(!dset.has(k))
+        push('R9',`索引键 ${k} 在叶结点中找不到副本，数据必须全部存放在叶层`,[n.id]);
+    });
+  });
+  /* 叶链：从最左叶沿 next 必须不重不漏地按中序走完 */
+  const cd=chainDiagnose(root);
+  cd.problems.forEach(p=>push('R10',p,[...cd.broken]));
+  const issues=[];
+  RULE_DEFS.forEach(r=>bad[r.id].forEach(msg=>issues.push({rule:r.id,name:r.name,msg})));
+  return {
+    issues,
+    ruleStates:RULE_DEFS.map(r=>({...r,bad:bad[r.id],ok:bad[r.id].length===0})),
+    errNodes
+  };
+}
+
+/* 扫描整棵树，找出「索引键副本已过期」的位置：keys[i] 应等于第 i+1 棵子树的最大数据键。
+   删除叶最大键后，父结点里等于旧最大值的那个索引键就会出现在这里，渲染时用橙色虚线框高亮。 */
+function computeStaleKeys(){
+  const list=[];
+  if(!S.root)return list;
+  walkAll(S.root,n=>{
+    if(isLeaf(n)||n.children.length!==n.keys.length)return;
+    n.keys.forEach((k,i)=>{
+      const mv=maxKeyOf(n.children[i]);
+      if(Number.isInteger(mv)&&mv!==k)list.push({id:n.id,idx:i,cur:k,want:mv});
+    });
+  });
+  return list;
+}
+
+/* ---------------- 自动插入（自顶向下分裂） ---------------- */
+const CODE_INSERT=
+`L01  insert(key)           // 数据键只进叶
+L02    空树: 新建叶根
+L03    leaf = 按索引键路由到叶(找第一个 >= key 的键)
+L04    leaf.keys.insert(key)
+L05    while 结点上溢:       // > m 键 / > m 子树
+L06      at = ceil(m/2)      // 左半保留 at 个
+L07      叶: 右半成新叶, 接叶链
+L08      索引: 右半子树独立
+L09      父: 索引键=左半最大, 插右半最大+新结点
+L10      根: 长出新根
+L11    refreshIndex + rebuildChain
+L12    返回合法 B+树`;
+function autoInsert(tree,key,steps){
+  let root=cloneTree(tree);
+  const step=(line,text,focus)=>steps&&steps.push({tree:cloneTree(root),line,text,focus:focus||[]});
+  if(!root){ root=newNode([key],[]); step('L02',`空树，新建叶根结点 [${key}]`,[root.id]); return root; }
+  /* 严蔚敏路由：keys[i] 是第 i+1 棵子树的最大键，找第一个 >= key 的键走其子树 */
+  const route=(x,k)=>{let i=0;while(i<x.keys.length-1&&k>x.keys[i])i++;return Math.min(i,x.children.length-1);};
+  function insertRec(x,key){
+    if(isLeaf(x)){
+      let i=x.keys.findIndex(k=>k>key);if(i<0)i=x.keys.length;
+      x.keys.splice(i,0,key);
+      step('L04',`在叶结点 ${nodeLabel(x)} 的第 ${i+1} 个位置插入数据键 ${key}`,[x.id]);
+    }else{
+      const i=route(x,key);
+      step('L03',`在 ${nodeLabel(x)} 中定位 ${key}：与索引键（子树最大键）比较，走第 ${i+1} 个指针`,[x.id]);
+      const r=insertRec(x.children[i],key);
+      if(r){
+        x.children.splice(i+1,0,r);
+        refreshIndex(x);
+        step('L09',`右半新结点挂为 ${nodeLabel(x)} 的第 ${i+2} 棵子树，索引键已重算（=子树最大键）`,[r.id,x.id]);
+      }
+    }
+    const overflow=isLeaf(x)?x.keys.length>maxKeys():x.children.length>maxKeys();
+    if(overflow){
+      step('L05',`结点 ${nodeLabel(x)} 上溢：${isLeaf(x)?x.keys.length:x.children.length} 个${isLeaf(x)?'键':'子树'} > 上限 ${maxKeys()}，必须分裂`,[x.id]);
+      const at=Math.ceil(S.m/2);
+      step('L06',`分裂点 at = ceil(${S.m}/2) = ${at}：左半保留 ${at} 个${isLeaf(x)?'键':'子树'}`,[x.id]);
+      let right;
+      if(isLeaf(x)){
+        right=newNode(x.keys.slice(at),[]);
+        x.keys=x.keys.slice(0,at);
+        right.nextId=x.nextId;x.nextId=right.id;
+        step('L07',`叶分裂：左半 ${nodeLabel(x)}、右半新叶 ${nodeLabel(right)}，叶链已接上`,[x.id,right.id]);
+      }else{
+        right=newNode([],x.children.slice(at));
+        x.children=x.children.slice(0,at);
+        step('L08',`索引结点分裂：左半保留 ${at} 棵子树，右半 ${nodeLabel(right)} 独立`,[x.id,right.id]);
+      }
+      return right;
+    }
+    return null;
+  }
+  const r=insertRec(root,key);
+  if(r){
+    root=newNode([],[root,r]);
+    step('L10',`根结点分裂：新根（索引键＝两个孩子的最大键），树高增加 1`,[root.id]);
+  }
+  refreshIndex(root);
+  rebuildChain(root);
+  step('L11',`重算全部索引键（=子树最大键）、重接叶链：B+树恢复合法`,[]);
+  return root;
+}
+
+/* ---------------- 自由插入后的上溢分裂（自底向上，可分步回放） ---------------- */
+const CODE_SPLIT=
+`L01  insertFix(x, key)   // 手动修上溢
+L02    x.keys.insert(key)  // 数据只进叶
+L03    while x 上溢:       // > m 键 / > m 子树
+L04      at = ceil(m/2)    // 左半保留 at 个
+L05      上升键 = 左半最大键(副本)
+L06      right = 右半键 / 子树
+L07      根: 长出新根 [左最大, 右最大]
+L08      否则: 父更新左最大 + 插右最大
+L09      rebuildChain(): 接新叶
+L10      x = parent(x)     // 回溯
+L11    索引键=子树最大键, 合法`;
+function repairOverflow(root,startId,steps){
+  const step=(line,text,focus)=>steps&&steps.push({tree:cloneTree(root),line,text,focus:focus||[]});
+  const queue=[startId];
+  let guard=0;
+  while(queue.length&&guard++<120){
+    const x=findNode(root,queue.shift());
+    if(!x)continue;
+    const overflow=isLeaf(x)?x.keys.length>maxKeys():x.children.length>maxKeys();
+    if(!overflow)continue;
+    step('L03',`结点 ${nodeLabel(x)} 上溢：${isLeaf(x)?x.keys.length:x.children.length} 个${isLeaf(x)?'键':'子树'} > 上限 ${maxKeys()}，必须分裂`,[x.id]);
+    const at=Math.ceil(S.m/2);
+    step('L04',`分裂点 at = ceil(${S.m}/2) = ${at}：左半保留 ${at} 个${isLeaf(x)?'键':'子树'}`,[x.id]);
+    const sep=isLeaf(x)?x.keys[at-1]:maxKeyOf(x.children[at-1]);
+    let right;
+    if(isLeaf(x)){ right=newNode(x.keys.slice(at),[]); x.keys=x.keys.slice(0,at); }
+    else { right=newNode([],x.children.slice(at)); x.children=x.children.slice(0,at); }
+    step('L05',`上升键 ${sep}（左半最大键，副本，原结点保留）`,[x.id]);
+    step('L06',`右半独立成 ${nodeLabel(right)}`,[x.id,right.id]);
+    const {p,idx}=findParent(root,x.id);
+    if(!p){
+      root=newNode([sep,maxKeyOf(right)],[x,right]);
+      step('L07',`${nodeLabel(x)} 是根结点：新根 [${sep} | ${maxKeyOf(right)}]，树高 +1`,[root.id,x.id,right.id]);
+    }else{
+      p.keys[idx]=sep;
+      p.keys.splice(idx+1,0,maxKeyOf(right));
+      p.children.splice(idx+1,0,right);
+      step('L08',`父结点 ${nodeLabel(p)}：左子树索引键更新为 ${sep}，插入 ${maxKeyOf(right)} 与右结点`,[p.id,x.id,right.id]);
+      queue.push(p.id);
+    }
+    if(isLeaf(x)){
+      right.nextId=x.nextId;x.nextId=right.id;
+      step('L09',`叶链重接：${nodeLabel(x)}.next → ${nodeLabel(right)} → 原后继`,[x.id,right.id]);
+    }
+    step('L10',`回溯检查父结点${p?`：${nodeLabel(p)} 现在 ${isLeaf(p)?p.keys.length:p.children.length} 个${isLeaf(p)?'键':'子树'}${(isLeaf(p)?p.keys.length:p.children.length)>maxKeys()?'，仍上溢，继续分裂':'，未上溢'}`:'：已是新根，结束'}`,p?[p.id]:[]);
+  }
+  refreshIndex(root);
+  rebuildChain(root);
+  step('L11',`分裂完成：索引键（=子树最大键）与叶链全部就位，B+树恢复合法`,[]);
+  return root;
+}
+
+/* ---------------- 自动删除（回溯修复下溢） ---------------- */
+const CODE_DELETE=
+`L01  remove(key)         // 只删叶层数据
+L02    空树: 报错
+L03    leaf = 按索引键路由到叶(找第一个 >= key 的键)
+L04    leaf.keys.erase(key)
+L05    while 子结点下溢:
+L06      兄弟有多余 → 借一个
+L07      否则与相邻兄弟合并
+L08    refreshIndex(root)   // 索引键=子树最大键
+L09    根只剩 1 子树 → 降层
+L10    rebuildChain(root)   // 重接叶链
+L11    return found`;
+function autoRemove(tree,key,steps){
+  let root=cloneTree(tree);
+  const minK=minKeys();
+  const step=(line,text,focus)=>steps&&steps.push({tree:cloneTree(root),line,text,focus:focus||[]});
+  if(!root){step('L02','空树，无法删除',[]);return {root:null,found:false};}
+  const route=(x,k)=>{let i=0;while(i<x.keys.length-1&&k>x.keys[i])i++;return Math.min(i,x.children.length-1);};
+  /* 记录从根到叶的路径，删除后自底向上修复下溢 */
+  const path=[];let x=root;
+  while(!isLeaf(x)){
+    const i=route(x,key);
+    if(!x.children[i])break;
+    step('L03',`在 ${nodeLabel(x)} 中定位 ${key}，走第 ${i+1} 个指针`,[x.id]);
+    path.push({n:x,i});x=x.children[i];
+  }
+  const pos=x.keys.indexOf(key);
+  if(pos<0){step('L04',`叶结点 ${nodeLabel(x)} 中没有数据键 ${key}`,[x.id]);return {root,found:false};}
+  x.keys.splice(pos,1);
+  step('L04',`在叶结点 ${nodeLabel(x)} 删除数据键 ${key}；内部同名索引键只是副本，稍后统一重算`,[x.id]);
+  function fix(p,idx){
+    const c=p.children[idx];
+    const underflow=isLeaf(c)?c.keys.length<minK:c.children.length<minChild();
+    if(!c||!underflow)return;
+    step('L05',`子结点 ${nodeLabel(c)} 下溢（${isLeaf(c)?c.keys.length+' 个键':c.children.length+' 棵子树'} < ${isLeaf(c)?minK:minChild()}），开始修复`,[c.id,p.id]);
+    const leaf=isLeaf(c);
+    const canBorrowR=idx+1<p.children.length && (leaf?p.children[idx+1].keys.length>minK:p.children[idx+1].children.length>minChild());
+    if(canBorrowR){
+      const R=p.children[idx+1];
+      if(leaf)c.keys.push(R.keys.shift()); else c.children.push(R.children.shift());
+      refreshIndex(root);
+      step('L06',`右兄弟借一个${leaf?'数据键':'孩子指针'}给 ${nodeLabel(c)}，索引键随之重算`,[c.id,R.id]);
+      return;
+    }
+    const canBorrowL=idx>0 && (leaf?p.children[idx-1].keys.length>minK:p.children[idx-1].children.length>minChild());
+    if(canBorrowL){
+      const L=p.children[idx-1];
+      if(leaf)c.keys.unshift(L.keys.pop()); else c.children.unshift(L.children.pop());
+      refreshIndex(root);
+      step('L06',`左兄弟借一个${leaf?'数据键':'孩子指针'}给 ${nodeLabel(c)}，索引键随之重算`,[c.id,L.id]);
+      return;
+    }
+    if(idx+1<p.children.length){
+      const R=p.children[idx+1];
+      if(leaf)c.keys.push(...R.keys); else c.children.push(...R.children);
+      p.children.splice(idx+1,1);
+      refreshIndex(root);
+      step('L07',`与右兄弟合并为 ${nodeLabel(c)}，父结点少一棵子树`,[c.id,p.id]);
+    }else if(idx>0){
+      const L=p.children[idx-1];
+      if(leaf)L.keys.push(...c.keys); else L.children.push(...c.children);
+      p.children.splice(idx,1);
+      refreshIndex(root);
+      step('L07',`与左兄弟合并为 ${nodeLabel(L)}，父结点少一棵子树`,[L.id,p.id]);
+    }
+  }
+  let target=x;
+  for(let k=path.length-1;k>=0;k--){
+    const p=path[k].n,idx=p.children.indexOf(target);
+    if(idx<0)break;
+    fix(p,idx);
+    target=p;
+  }
+  refreshIndex(root);
+  step('L08',`重算全部索引键：每个 keys[i] 都等于第 i+1 棵子树的最大数据键`,[]);
+  while(root && !isLeaf(root) && root.children.length===1){
+    root=root.children[0];
+    step('L09','根只剩 1 棵子树，子树升为新根，树高 −1',[root.id]);
+  }
+  if(root && isLeaf(root) && root.keys.length===0){
+    root=null;step('L09','最后一个数据键被删完，树变为空',[]);
+  }
+  rebuildChain(root);
+  step('L10','叶链按新的叶序列重接完毕',[]);
+  return {root,found:true};
+}
+
+/* ---------------- 布局 ---------------- */
+function computeLayout(tree){
+  if(!tree) return;
+  const W=new Map();
+  (function measure(n){
+    const own=Math.max(MIN_W,n.keys.length*CELL_W+PAD*2);
+    if(isLeaf(n)){W.set(n.id,own);return own;}
+    let s=0; n.children.forEach((c,i)=>s+=measure(c)+(i?SIB_GAP:0));
+    const w=Math.max(own,s); W.set(n.id,w); return w;
+  })(tree);
+  (function place(n,left,depth){
+    const w=W.get(n.id);
+    n._x=left+w/2; n._y=TOP+depth*LEVEL_H;
+    n._w=Math.max(MIN_W,n.keys.length*CELL_W+PAD*2);
+    n._depth=depth;
+    if(!isLeaf(n)){
+      let tot=0; n.children.forEach((c,i)=>tot+=W.get(c.id)+(i?SIB_GAP:0));
+      let cur=n._x-tot/2;
+      n.children.forEach(c=>{ place(c,cur,depth+1); cur+=W.get(c.id)+SIB_GAP; });
+    }
+  })(tree,0,0);
+}
+function nx(n){return n.fx===null||n.fx===undefined?n._x:n.fx;}
+function ny(n){return n.fy===null||n.fy===undefined?n._y:n.fy;}
+
+/* ---------------- 绘制：叶链与链把手 ---------------- */
+function buildChains(tree){
+  if(!S.showChain||!tree)return '';
+  const L=leafList(tree),byId=new Map(L.map(n=>[n.id,n]));
+  const bad=chainDiagnose(tree).broken;
+  let s='';
+  L.forEach((n,i)=>{
+    const x=nx(n),y=ny(n),half=(n._w||MIN_W)/2;
+    const hx=x+half+11,hy=y+NODE_H/2+14;
+    const t=n.nextId===null||n.nextId===undefined?null:byId.get(n.nextId);
+    const b=bad.has(n.id)?' bad':'';
+    if(t){
+      const thalf=(t._w||MIN_W)/2;
+      const yb=Math.max(y,ny(t))+NODE_H/2;
+      const x1=x+half-4,x2=nx(t)-thalf+12;
+      const gap=Math.abs(L.indexOf(t)-i);
+      const dip=yb+(gap>1?64:38);
+      const cls=t===L[i+1]?'link':'link broken';
+      s+=`<path class="${cls}" d="M ${x1} ${yb+2} Q ${(x1+x2)/2} ${dip} ${x2} ${yb+2}" marker-end="url(#chainArrow)"/>`;
+      s+=`<text class="linktxt" x="${(x1+x2)/2}" y="${dip-4}" text-anchor="middle">next</text>`;
+    }else if(i<L.length-1){
+      /* 链断了：画一小截红色虚线，提示这里需要重接 */
+      s+=`<path class="link broken" d="M ${x+half+2} ${y+NODE_H/2+10} l 22 0"/>`;
+      s+=`<text class="linktxt" x="${x+half+13}" y="${y+NODE_H/2+27}" text-anchor="middle" fill="#dc2626">断</text>`;
+    }
+    s+=`<g class="chain${b}" data-id="${n.id}" transform="translate(${hx},${hy})" title="叶链把手：拖到别的叶子＝重接 next，拖到另一个 ↔ ＝交换，拖到删除区＝断开">`+
+        `<circle class="chain-hit" r="15"/><circle class="chain-dot" r="10"/>`+
+        `<text class="chain-txt" y="3.2" text-anchor="middle">↔</text></g>`;
+  });
+  return s;
+}
+/* ---------------- 绘制 ---------------- */
+function buildEdges(tree){
+  let s='';
+  walkAll(tree,(n)=>{
+    if(isLeaf(n))return;
+    const w=n._w, y=ny(n)+NODE_H/2;
+    n.children.forEach((c,i)=>{
+      if(!c)return;
+      const cnt=n.children.length;
+      const x1=nx(n)-w/2+(i+0.5)*w/cnt;
+      const x2=nx(c), y2=ny(c)-NODE_H/2;
+      const my=(y+y2)/2;
+      const hot=(S.selNode===n.id||S.selNode===c.id)?' hot':'';
+      s+=`<path class="edge${hot}" d="M ${x1} ${y} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}"/>`;
+      if(S.mode==='free'){
+        /* 贝塞尔中点即 ((x1+x2)/2, my)，把「孩子指针」做成可拖把手 */
+        const px=(x1+x2)/2;
+        const ph=S.pendingSep&&S.pendingSep.pId===n.id?' hot':'';
+        s+=`<g class="ptr${ph}" data-parent="${n.id}" data-idx="${i}" transform="translate(${px},${my})">`+
+            `<circle class="ptr-hit" r="16"/><circle class="ptr-dot" r="10"/>`+
+            `<text class="ptr-txt" y="3.2" text-anchor="middle">P${i}</text></g>`;
+      }
+    });
+  });
+  return s;
+}
+function buildNodes(tree,focus){
+  const F=new Set(focus||[]);
+  /* 预建「过期索引键」查找表，渲染时给对应键格加橙色虚线高亮 + 「→新最大值」提示 */
+  const staleById=new Map();
+  S.staleKeys.forEach(s=>{
+    if(!staleById.has(s.id))staleById.set(s.id,new Map());
+    staleById.get(s.id).set(s.idx,s);
+  });
+  let s='';
+  walkAll(tree,(n,depth)=>{
+    const w=n._w,x=nx(n),y=ny(n);
+    const cls=['node',isLeaf(n)?'leaf':'idx'];
+    if(S.selNode===n.id)cls.push('sel');
+    if(S.errNodes.has(n.id))cls.push('err');
+    if(F.has(n.id))cls.push('focus');
+    const sp=(S.split&&S.split.nodeId===n.id)?S.split:null;
+    if(sp)cls.push('splitting');
+    s+=`<g class="${cls.join(' ')}" data-id="${n.id}" transform="translate(${x},${y})">`;
+    s+=`<rect class="node-bg" x="${-w/2}" y="${-NODE_H/2}" width="${w}" height="${NODE_H}" rx="9"/>`;
+    if(n.keys.length===0){
+      s+=`<rect class="cell" x="${-MIN_W/2+PAD}" y="${-CELL_H/2}" width="${MIN_W-PAD*2}" height="${CELL_H}" rx="5"/>`;
+      s+=`<text class="empty-text" x="0" y="5" text-anchor="middle">空</text>`;
+    }else{
+      n.keys.forEach((k,i)=>{
+        const cx=-w/2+PAD+i*CELL_W+CELL_W/2;
+        const on=(S.selNode===n.id&&S.selKey===i)?' on':'';
+        const hot=S.errNodes.has(n.id)?' hot':'';
+        const st=staleById.get(n.id)?staleById.get(n.id).get(i):null;
+        const stale=st?' stale':'';
+        s+=`<rect class="cell${on}${hot}${stale}" data-idx="${i}" x="${cx-CELL_W/2}" y="${-CELL_H/2}" width="${CELL_W}" height="${CELL_H}"/>`;
+        s+=`<text class="key-text" x="${cx}" y="5.5" text-anchor="middle">${esc(k)}</text>`;
+        if(st) s+=`<text class="stale-mark" x="${cx}" y="17" text-anchor="middle">→${st.want}</text>`;
+        if(sp){
+          const sep=sp.origKeys[sp.at-1];
+          const mk=k===sep?'↑复':(k>sep?'→':'留');
+          s+=`<text class="split-mark" x="${cx}" y="${-CELL_H/2-5}" text-anchor="middle">${mk}</text>`;
+        }
+      });
+    }
+    s+=`<text class="tag" x="${-w/2+2}" y="${-NODE_H/2-7}">${isLeaf(n)?'叶 · 第'+depth+'层':'索引 · 第'+depth+'层'}</text>`;
+    if(S.errNodes.has(n.id))s+=`<circle class="errdot" cx="${w/2-2}" cy="${-NODE_H/2+2}" r="5"/>`;
+    s+=`</g>`;
+  });
+  return s;
+}
+function buildLevels(tree){
+  if(!tree)return '';
+  let maxD=0;
+  walkAll(tree,(n,d)=>{maxD=Math.max(maxD,d);});
+  let s='';
+  for(let d=0;d<=maxD;d++){
+    const y=S.pan.y+(TOP+d*LEVEL_H)*S.scale;
+    s+=`<line class="lvline" x1="16" y1="${y}" x2="58" y2="${y}"/>`;
+    s+=`<text class="lvtext" x="16" y="${y-8}" text-anchor="start">第 ${d} 层</text>`;
+  }
+  return s;
+}
+function draw(displayTree,focus){
+  const tree=displayTree||S.root;
+  if(!tree){ $('#nodeG').innerHTML='';$('#edgeG').innerHTML='';$('#chainG').innerHTML='';$('#levelG').innerHTML='';return; }
+  computeLayout(tree);
+  $('#levelG').innerHTML=buildLevels(tree);
+  $('#edgeG').innerHTML=buildEdges(tree);
+  $('#chainG').innerHTML=buildChains(tree);
+  $('#nodeG').innerHTML=buildNodes(tree,focus);
+  $('#viewport').setAttribute('transform',`translate(${S.pan.x},${S.pan.y}) scale(${S.scale})`);
+}
+
+/* ---------------- 面板刷新 ---------------- */
+function logMsg(text,kind){
+  const d=new Date(), t=[d.getHours(),d.getMinutes(),d.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':');
+  S.log.unshift({t,text,kind:kind||''});
+  if(S.log.length>60)S.log.pop();
+  $('#logList').innerHTML=S.log.map(l=>`<div class="logrow ${l.kind}"><span class="t">${l.t}</span><span>${esc(l.text)}</span></div>`).join('');
+}
+function showBanner(type,title,list){
+  S.bannerType=type;
+  const b=$('#banner');
+  b.className='banner'+(type==='ok'?' ok':'')+(S.bannerOpen?'':'');
+  const items=list||[];
+  let html=`<span class="bico">${type==='ok'?'✓':'⚠'}</span><div class="bbody"><b>${esc(title)}</b>`;
+  if(items.length>1){
+    html+=` <button class="btoggle" id="bToggle">${S.bannerOpen?'收起':'展开全部 '+items.length+' 条'}</button>`;
+    if(S.bannerOpen)html+=`<ul>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  }
+  html+=`</div><button class="bclose" id="bClose">×</button>`;
+  b.innerHTML=html;
+  const tg=$('#bToggle');
+  if(tg)tg.onclick=()=>{S.bannerOpen=!S.bannerOpen;showBanner(type,title,list);};
+  $('#bClose').onclick=()=>{b.classList.add('hidden');};
+}
+function hideBanner(){ $('#banner').classList.add('hidden'); S.bannerOpen=false; }
+
+function refresh(){
+  /* 待处理索引键只在「父结点确实多出一个孩子指针」时有效；树一变合法就自动失效 */
+  if(S.pendingSep){
+    const p=findNode(S.root,S.pendingSep.pId);
+    if(!p||p.children.length!==p.keys.length+1)S.pendingSep=null;
+  }
+  /* 手动分裂任务只随「目标结点 / 父结点是否还在」失效；注意：① 取走上升键后树可能暂时合法，
+     此时任务必须继续保留，否则暂存在工作台里的键就再也挂不回去了。 */
+  if(S.split){
+    if(!findNode(S.root,S.split.nodeId)||(!S.split.isRoot&&!findNode(S.root,S.split.pId)))S.split=null;
+  }
+  const sep=$('#sepPill');
+  if(S.pendingSep){
+    sep.textContent=`待处理索引键 ${S.pendingSep.v} · 请合并相邻指针`;
+    sep.classList.remove('hidden');
+  }else sep.classList.add('hidden');
+  const v=validate(S.root);
+  S.issues=v.issues; S.ruleStates=v.ruleStates; S.errNodes=v.errNodes;
+  S.staleKeys=computeStaleKeys();
+  const ok=v.issues.length===0;
+  if(ok) S.lastValid=cloneTree(S.root);
+  const rl=$('#ruleList');
+  rl.innerHTML=v.ruleStates.map(r=>
+    `<div class="rule${r.ok?'':' bad'}"><span class="ic">${r.ok?'✓':'✕'}</span><div class="rt">`+
+    `<div class="rn">${r.id} · ${r.name}</div><div class="rd">${esc(r.ok?r.okText():r.bad[0])}</div></div></div>`).join('');
+  /* 规则面板可滚动：把第一条违规规则自动滚进视野，避免 R9 / R10 标红被藏在底部 */
+  const fb=rl.querySelector?rl.querySelector('.rule.bad'):null;
+  if(fb&&fb.getBoundingClientRect&&rl.getBoundingClientRect){
+    const top=fb.getBoundingClientRect().top-rl.getBoundingClientRect().top+(Number(rl.scrollTop)||0);
+    rl.scrollTop=Math.max(0,top-8);
+  }
+  const pass=v.ruleStates.filter(r=>r.ok).length;
+  const badge=$('#ruleBadge');
+  badge.textContent=`${pass} / ${v.ruleStates.length}`;
+  badge.className='badge'+(ok?'':' bad');
+  const vp=$('#validPill');
+  vp.textContent=S.split?`⚙ 手动分裂 ${splitStepNo(S.split)} / 3 步`:(ok?'✓ 合法 B+树':`✕ ${v.issues.length} 处违规`);
+  vp.className='pill '+(S.split?'':(ok?'good':'bad'));
+  $('#orderPill').textContent=`m = ${S.m}`;
+  $('#boundPill').textContent=`叶结点 ${minKeys()}~${maxKeys()} 键 · 索引结点 ${minChild()}~${maxKeys()} 棵子树`;
+  let maxD=0,cnt=0; walkAll(S.root,(n,d)=>{cnt++;maxD=Math.max(maxD,d);});
+  $('#treeInfo').textContent=`${cnt} 个结点 · ${maxD+1} 层 · ${dataKeys(S.root).length} 个数据键 · ${leafList(S.root).length} 片叶`;
+  renderSplitBench();
+  if(S.split){
+    const step=splitStepNo(S.split),n=splitNode();
+    const todo=step===1?`① 把 ${S.split.origKeys[S.split.at]} 拖进「↑ ${S.split.leaf?'复制键':'上升键'}」槽`
+      :(step===2?'② 把右半键逐个拖进「→ 新结点」槽'
+        :`③ / ④ 把工作台里的卡片拖到${splitTargetName(S.split)}完成分裂${S.split.leaf?'，再用 ↔ 接回叶链':''}`);
+    showBanner('err',`手动分裂进行中 · 第 ${step} / 3 步：${nodeLabel(n)} 上溢，${todo}。当前树的状态完全由你的拖拽决定，平台不会自动调整。`,
+      v.issues.length?v.issues.map(i=>`[${i.rule}] ${i.msg}`)
+        :['上溢结点仍开着分裂任务；工作台里暂存着取出的键，完成 ④ 之前这不算是最终结果']);
+  }
+  else if(ok){ hideBanner(); }
+  else if(S.pendingSep){
+    showBanner('err',`已删索引键 ${S.pendingSep.v}：该结点现在多出 1 个孩子指针，请把连线上的相邻两个指针把手拖到一起合并子树（索引键是副本，不会下放成数据）`,
+      v.issues.map(i=>`[${i.rule}] ${i.msg}`));
+    logMsg(`等待指针操作：索引键 ${S.pendingSep.v} 待处理，检出 ${v.issues.length} 处违规`,'e');
+  }
+  else{
+    const st=structStatus(S.root);
+    const er=emptyRootChild(S.root);
+    const manyKids=S.root&&S.root.keys.length===0&&S.root.children.length>1;
+    const tip=er
+      ? `提示：根已空且只剩 1 棵子树 —— 按 B+树规则应让 ${nodeLabel(er)} 成为新根、层数 -1。请把这个空根拖到右下角「删除区」完成减层。`
+      : (manyKids
+        ? `提示：空根还挂着 ${S.root.children.length} 棵子树，请先把多余的指针合并 / 摘除到只剩 1 棵，再把空根拖到删除区减层。`
+        : (st.few
+          ? `提示：${nodeLabel(st.few.n)} 少了一个孩子指针（关键字已全部保留），请把多余的索引键拖到删除区，或把子树指针重挂回来。`
+          : (st.many?`提示：${nodeLabel(st.many.n)} 多了一个孩子指针，请把相邻两个指针把手拖到一起合并子树。`:'')));
+    const r9=v.issues.some(x=>x.rule==='R9')
+      ? ' 索引键过期（R9）：橙色虚线框标出的键已过期，把该子树剩下键里的最大键从叶结点拖到橙色键格上同步副本。' : '';
+    const r10=v.issues.some(x=>x.rule==='R10')
+      ? ' 叶链没接好（R10）：把叶结点右侧的 ↔ 把手拖到下一个叶子重接，或拖到另一个 ↔ 交换。' : '';
+    showBanner('err',`检测到 ${v.issues.length} 处违反 B+树规则：${v.issues[0].msg}。${tip}${r9}${r10}`,v.issues.map(i=>`[${i.rule}] ${i.msg}`));
+    logMsg(`违规 ${v.issues.length} 处：${v.issues[0].msg}`,'e');
+  }
+  updateSelInfo();
+  updateOpHint();
+  if(S.split)splitGuide();
+  renderPalette();
+  $('#undoBtn').disabled=S.hist.length===0;
+  $('#redoBtn').disabled=S.future.length===0;
+}
+function updateSelInfo(){ /* 纯拖拽模式：不再依赖选中态面板 */ }
+function updateOpHint(){
+  $('#codeTag').textContent=S.replay?'算法伪代码 · 行号联动'
+    :(S.mode==='auto'?'自动维护 · 分裂/借位'
+    :(S.split?`手动分裂 · 第 ${splitStepNo(S.split)} / 3 步`
+      :(S.splitPolicy==='manual'?'自由编辑 · 上溢手动分裂':'自由编辑 · 上溢仅报错')));
+}
+function setMode(mode){
+  if(mode===S.mode)return;
+  if(mode==='auto'){
+    S.split=null;   /* 自动维护模式由算法维护树，先收起手动分裂任务 */
+    if(S.issues.length){
+      logMsg('当前树不合法，切到自动维护前已自动恢复为上一次合法状态','w');
+      S.root=cloneTree(S.lastValid)||sampleTree(S.m);
+    }
+  }
+  S.mode=mode;
+  if(mode==='free')ensureSplitTask();
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+  stopReplay();
+  pushHist('切换为'+(mode==='free'?'自由编辑':'自动维护')+'模式');
+  refresh(); draw();
+  logMsg(`切换模式：${mode==='free'?'自由编辑':'自动维护'}`);
+  renderCode(S.mode==='auto'?CODE_INSERT:'');
+  if(mode==='free')$('#stepBox').innerHTML='<div class="big">自由编辑 · 纯拖拽 · 严蔚敏 B+树</div><b>数据键只进绿色叶结点</b>（拖到灰色索引结点会被拒绝），灰色结点的键是「子树最大数据键」的副本、且<b>关键字个数 = 子树个数</b>。叶键→索引键格＝同步副本（源叶不变）；键→删除区＝删键；叶键→另一叶＝迁移数据键；<b>索引键→另一索引结点＝迁移该键对应的子树（合并，用于下溢修复）</b>。连线上的 P0/P1 把手＝操作孩子指针，叶结点右侧的 <b>↔</b> 把手＝重接叶链。插入上溢只报错并开启底部「手动分裂」工作台：<b>① 把左半最大键复制进 ↑ 槽（不删除）</b>、② 搬右半键、③（根上溢）预览新根、④ 挂新结点、⑤ 接回叶链，全部由你拖完。删除叶键后记得同步索引键（R9），根变空且只剩 1 棵子树时把空根拖到删除区＝层数 -1。';
+  else $('#stepBox').innerHTML='<div class="big">自动维护 · 纯拖拽</div>把托盘卡片拖到树上＝按严蔚敏 B+树算法沿索引键（子树最大键）路由到叶插入（叶/索引结点分裂时左半最大键副本上升）；把结点里的键拖到删除区＝只在叶层删除数据键，自动借位/合并，最后重算全部索引键与叶链，并给出分步伪代码行号。';
+}
+function renderCode(code,line){
+  const box=$('#codeBox');
+  if(!code){box.innerHTML='<span style="color:#b6c0d0">（自动维护模式下，把卡片拖进树或把键拖进删除区，这里会高亮对应的伪代码行）</span>';return;}
+  box.innerHTML=code.split('\n').map(l=>{
+    const no=l.trim().split(' ')[0];
+    const on=(no===line)?' on':'';
+    return `<span class="ln${on}"><span class="no">${no}</span>${esc(l.slice(l.indexOf(' ')+1))}</span>`;
+  }).join('');
+  const on=box.querySelector('.ln.on');
+  if(on){
+    /* 让高亮行进入代码框视野，但还原祖先容器的滚动，避免右侧整栏被滚走 */
+    const saved=[]; let p=box.parentElement;
+    while(p&&p!==document.body){saved.push([p,p.scrollTop]);p=p.parentElement;}
+    on.scrollIntoView({block:'nearest'});
+    saved.forEach(([el,v])=>{el.scrollTop=v;});
+  }
+}
+
+/* ---------------- 历史 ---------------- */
+function pushHist(label){
+  S.hist.push({root:cloneTree(S.root),selNode:S.selNode,selKey:S.selKey,
+               pending:S.pendingSep?{...S.pendingSep}:null,
+               split:cloneSplit(S.split),label});
+  if(S.hist.length>80)S.hist.shift();
+  S.future=[];
+}
+function undo(){
+  if(!S.hist.length)return;
+  S.future.push({root:cloneTree(S.root),selNode:S.selNode,selKey:S.selKey,
+                 pending:S.pendingSep?{...S.pendingSep}:null,
+                 split:cloneSplit(S.split)});
+  const h=S.hist.pop();
+  S.root=h.root;S.selNode=h.selNode;S.selKey=h.selKey;
+  S.pendingSep=h.pending||null;S.split=cloneSplit(h.split);
+  stopReplay(); refresh(); draw(); logMsg('撤销：'+h.label,'w');
+}
+function redo(){
+  if(!S.future.length)return;
+  S.hist.push({root:cloneTree(S.root),selNode:S.selNode,selKey:S.selKey,
+               pending:S.pendingSep?{...S.pendingSep}:null,
+               split:cloneSplit(S.split),label:'重做'});
+  const h=S.future.pop();
+  S.root=h.root;S.selNode=h.selNode;S.selKey=h.selKey;
+  S.pendingSep=h.pending||null;S.split=cloneSplit(h.split);
+  stopReplay(); refresh(); draw(); logMsg('重做','w');
+}
+
+/* ---------------- 回放 ---------------- */
+function startReplay(steps,code,label){
+  S.replay={steps,code,label}; S.rpCur=0;
+  $('#replayBar').classList.remove('hidden');
+  logMsg(`${label}：生成 ${steps.length} 个演示步骤`,'s');
+  showStep(0);
+}
+function showStep(i){
+  const R=S.replay; if(!R)return;
+  S.rpCur=Math.max(0,Math.min(i,R.steps.length-1));
+  const st=R.steps[S.rpCur];
+  S.errNodes=new Set();
+  draw(st.tree,st.focus);
+  $('#rpNum').textContent=`${S.rpCur+1} / ${R.steps.length}`;
+  $('#rpText').innerHTML=`<b>${esc(st.line)}</b> · ${esc(st.text)}`;
+  $('#rpProg').style.width=((S.rpCur+1)/R.steps.length*100)+'%';
+  $('#stepBox').innerHTML=`<div class="big">步骤 ${S.rpCur+1} · 伪代码 ${esc(st.line)}</div>${esc(st.text)}`;
+  $('#codeTag').textContent=`${R.label} · ${st.line}`;
+  renderCode(R.code,st.line);
+}
+function stopReplay(){
+  if(S.rpTimer){clearInterval(S.rpTimer);S.rpTimer=null;}
+  if(S.replay){
+    S.replay=null;
+    $('#replayBar').classList.add('hidden');
+    S.errNodes=validate(S.root).errNodes;
+    draw();
+  }
+}
+function togglePlay(){
+  const R=S.replay;if(!R)return;
+  if(S.rpTimer){clearInterval(S.rpTimer);S.rpTimer=null;$('#rpPlay').textContent='▶ 播放';return;}
+  if(S.rpCur>=R.steps.length-1)showStep(0);
+  $('#rpPlay').textContent='⏸ 暂停';
+  S.rpTimer=setInterval(()=>{
+    if(S.rpCur>=R.steps.length-1){clearInterval(S.rpTimer);S.rpTimer=null;$('#rpPlay').textContent='▶ 播放';return;}
+    showStep(S.rpCur+1);
+  },900);
+}
+
+/* ---------------- 输入解析（仅用于往托盘加卡片） ---------------- */
+function parseKeys(str){
+  const parts=String(str||'').split(/[,，\s]+/).filter(Boolean);
+  if(!parts.length)return {err:'请先输入要加入托盘的键值'};
+  const ks=[];
+  for(const p of parts){
+    if(!/^-?\d+$/.test(p))return {err:`「${p}」不是整数键值`};
+    const v=Number(p);
+    if(v<-999||v>999)return {err:`键值 ${v} 超出范围（-999 ~ 999）`};
+    ks.push(v);
+  }
+  return {ks};
+}
+
+/* ---------------- 键值托盘 ---------------- */
+function defaultPalette(){
+  const used=new Set(dataKeys(S.root));
+  const a=[];
+  for(let v=1;v<=99&&a.length<30;v++)if(!used.has(v))a.push(v);
+  return a;
+}
+function renderPalette(){
+  const used=new Set(dataKeys(S.root));
+  if(!S.palette.length)S.palette=defaultPalette();
+  let avail=S.palette.filter(v=>!used.has(v)).length;
+  if(avail<8){
+    for(let v=1;v<=99&&avail<16;v++){
+      if(!used.has(v)&&!S.palette.includes(v)){S.palette.push(v);avail++;}
+    }
+  }
+  $('#paletteCards').innerHTML=S.palette.map(v=>
+    `<div class="keycard${used.has(v)?' used':''}" data-v="${v}" title="拖到结点上插入键值 ${v}">${v}</div>`).join('');
+  $('#paletteCount').textContent=`${S.palette.length} 张`;
+}
+function addPaletteCards(str){
+  const p=parseKeys(str);
+  if(p.err){showBanner('err',p.err,[]);return;}
+  p.ks.forEach(v=>{if(!S.palette.includes(v))S.palette.unshift(v);});
+  renderPalette();
+  logMsg(`托盘新增卡片 ${p.ks.join('、')}`);
+}
+function refreshAfterTreeChange(){ refresh(); draw(); }
+
+/* ---------------- 拖拽落点 → 树操作（自由编辑） ---------------- */
+function findParent(root,id){
+  let p=null,idx=-1;
+  walkAll(root,(n,d,par,i)=>{if(n.id===id){p=par;idx=i;}});
+  return {p,idx};
+}
+/* ---------------- 手动分裂工作台 ----------------
+   严蔚敏 B+树与 B-树最大的区别：叶结点的键是「数据」，内部结点的键只是「子树最大键副本」，且键数=子树数。
+     叶分裂   ① 复制左半最大键进 ↑ 槽（原叶保留数据） → ② 把右半键搬进新叶
+     索引分裂 ① 复制左半最大键进 ↑ 槽（副本，不删除） → ② 把右半键搬进新结点
+     ③ ↑ 槽卡片 → 画布（仅根上溢预览新根，可选）  ④ → 槽卡片 → 父结点/画布  ⑤ ↔ 把手接回叶链
+   插入上溢时绝不自动改树：只标红报错 + 开「待办任务」，每一步都由用户拖拽完成。 */
+function splitAt(){ return Math.ceil(S.m/2); }
+function cloneSplit(sp){
+  return sp?{...sp,origKeys:sp.origKeys.slice(),right:sp.right.slice()}:null;
+}
+function splitNode(){ return S.split?findNode(S.root,S.split.nodeId):null; }
+function splitTargetOK(sp,t){
+  return sp.isRoot?t.type==='canvas':(t.type==='node'&&t.id===sp.pId);
+}
+function splitTargetName(sp){
+  if(sp.isRoot)return '画布空白处（新根从这里长出）';
+  const p=findNode(S.root,sp.pId);
+  return `父结点 ${p?nodeLabel(p):'(已不存在)'}`;
+}
+function splitStepNo(sp){
+  if(sp.up===null&&sp.placedV===null)return 1;
+  if(sp.right.length===0)return 2;
+  return 3;
+}
+function startSplit(n){
+  const {p,idx}=findParent(S.root,n.id);
+  const at=splitAt(),leaf=isLeaf(n);
+  S.split={nodeId:n.id,origKeys:n.keys.slice(),at,leaf,
+           oldNext:n.nextId,up:null,placedV:null,right:[],
+           pId:p?p.id:null,pIdx:idx,isRoot:n===S.root,rootCreated:false};
+  S.pendingSep=null;
+}
+/* 插入/迁移之后：上溢只报错 + 开手动分裂任务，树一个字节都不改。
+   R9（索引键待同步）、R10（叶链待重接）是 B+树插入后的常见伴随状态，允许与上溢共存。 */
+function beginSplitIfOverflow(n,v,verb){
+  if(S.mode!=='free'||S.splitPolicy!=='manual'||!n||S.split)return false;
+  const vv=validate(S.root);
+  if(!vv.issues.length)return false;
+  if(!vv.issues.some(x=>x.rule==='R1'&&x.msg.includes('上溢')))return false;
+  if(vv.issues.some(x=>!['R1','R9','R10'].includes(x.rule)))return false;
+  if(n.children.length!==0&&n.children.length!==n.keys.length)return false;
+  startSplit(n);
+  const sp=S.split,at=sp.at,sep=n.keys[at-1];
+  refreshAfterTreeChange();
+  showBanner('err',`${verb} ${v} 后 ${nodeLabel(n)} 上溢（${isLeaf(n)?n.keys.length:n.children.length} > ${maxKeys()}）：平台只报错、不自动调整。请在底部工作台：① 把左半最大键 ${sep} 拖进「↑ 上升键」（副本，原结点保留）；② 把右半键拖进「→ 新结点」；③ 把新结点拖到${n===S.root?'画布空白处长出新根':`父结点 ${nodeLabel(findParent(S.root,n.id).p)}`}${sp.leaf?'；④ 用 ↔ 把手接回叶链':''}。`,
+    vv.issues.map(i=>`[${i.rule}] ${i.msg}`));
+  logMsg(`检出上溢：已开启${sp.leaf?'叶':'索引结点'}手动分裂任务（建议 ↑${sep}），之后的每一步都要你自己拖`,'w');
+  return true;
+}
+/* ① 把「左半最大键」从原结点拖进「↑ 上升键」槽（副本，叶与索引结点都不删除） */
+function splitTakeUp(id,idx){
+  const sp=S.split,n=splitNode();
+  if(!sp||!n||id!==sp.nodeId)return false;
+  if(sp.up!==null||sp.placedV!==null){showBanner('err','「↑ 上升键」槽已经有键了；想换一个请用 Ctrl+Z 撤销这一步',[]);return false;}
+  if(idx<0||idx>=n.keys.length)return false;
+  pushHist(`手动分裂① 选定上升键 ${n.keys[idx]}`);
+  /* 严蔚敏 B+树：分裂时「左半最大键」的副本上升到父结点，叶与索引结点都只复制、不删除 */
+  const v=n.keys[idx];
+  sp.up=v;
+  const sep=sp.origKeys[sp.at-1];
+  logMsg(`① 把键 ${v} 拖进「↑ 上升键」槽（L05 副本，原结点保留，建议取左半最大键 ${sep}）`,v===sep?'s':'w');
+  refreshAfterTreeChange();
+  if(v!==sep)
+    showBanner('err',`你选了 ${v}；${S.m} 阶严蔚敏 B+树分裂应把「左半最大键」${sep} 复制上升，否则左半的索引键不等于子树最大键（R9）。可撤销重选，也可以继续拖完再看规则检查的结果。`,[]);
+  else
+    showBanner('err',`① 已选上升键 ${v}（L05，副本，原结点保留）。第 ② 步：把右半键 ${sp.origKeys.slice(sp.at).join('、')} 逐个拖进「→ 新结点」槽，留在原结点的是 ${sp.origKeys.slice(0,sp.at).join('、')}。`,[]);
+  return true;
+}
+/* ② 把右半键逐个从原结点拖进「→ 新结点」槽 */
+function splitTakeRight(id,idx){
+  const sp=S.split,n=splitNode();
+  if(!sp||!n||id!==sp.nodeId)return false;
+  if(sp.up===null&&sp.placedV===null){showBanner('err','请先完成第 ① 步：把左半最大键拖进「↑ 上升键」槽，再搬右半键',[]);return false;}
+  if(idx<0||idx>=n.keys.length)return false;
+  pushHist(`手动分裂② 搬键 ${n.keys[idx]}`);
+  const v=n.keys.splice(idx,1)[0];
+  sp.right.push(v);sp.right.sort((a,b)=>a-b);
+  logMsg(`② 把键 ${v} 搬进「→ 新结点」槽（L06），新结点现在是 [${sp.right.join(' | ')}]`);
+  refreshAfterTreeChange();
+  return true;
+}
+/* ③（仅根上溢）把「↑ 上升键」卡片拖到画布空白，先预览长出的新根 */
+function splitPlaceUp(t){
+  const sp=S.split,n=splitNode();
+  if(!sp||!n)return false;
+  if(sp.up===null){showBanner('err','「↑ 上升键」槽是空的（可能已经就位了）',[]);return false;}
+  if(!splitTargetOK(sp,t)){
+    showBanner('err',`③ 请把「↑ 上升键」拖到${splitTargetName(sp)}`,[]);
+    return false;
+  }
+  if(!sp.isRoot){
+    showBanner('err','非根结点的分裂不需要单独的 ③ 步骤：请直接做 ④，把「→ 新结点」拖到父结点，挂载时上升键（左半最大键副本）会自动写到父结点对应位置',[]);
+    return false;
+  }
+  if(sp.right.length===0){
+    showBanner('err','根上溢请先做 ②：把右半键搬到「→ 新结点」槽，再拖 ↑ 键到画布预览新根',[]);
+    return false;
+  }
+  pushHist('手动分裂③ 上升键就位');
+  const v=sp.up;sp.up=null;sp.placedV=v;
+  /* 根上溢：③ 直接把上升键长成新根、原结点成为它的唯一孩子，让用户立刻看到结果。 */
+  S.root=newNode([v],[n]);
+  sp.rootCreated=true;
+  logMsg(`③ 上升键 ${v}（左半最大键副本）已长成新根，左结点 ${nodeLabel(n)} 成为它的唯一孩子（L07）；等 ④ 把右结点挂上新根完成分裂`,'s');
+  refreshAfterTreeChange();
+  return true;
+}
+/* ④ 把「→ 新结点」卡片拖到父结点 / 画布空白，完成本次分裂 */
+function splitMount(t){
+  const sp=S.split,n=splitNode();
+  if(!sp||!n)return false;
+  if(!splitTargetOK(sp,t)){
+    showBanner('err',`④ 请把「→ 新结点」拖到${splitTargetName(sp)}：新结点必须挂在原结点的父结点下（L08）；根上溢时拖到画布空白处＝长出新根（L07）`,[]);
+    return false;
+  }
+  const sep=sp.placedV!==null?sp.placedV:sp.up;
+  if(sep===null||sep===undefined){showBanner('err','第 ① 步还没做：先把左半最大键拖进「↑ 上升键」槽',[]);return false;}
+  if(!sp.right.length){showBanner('err','第 ② 步还没做：新结点是空的，请把右半键逐个拖进「→ 新结点」槽',[]);return false;}
+  const left=n.keys.slice(),right=sp.right.slice();
+  const lo=sp.isRoot?1:minKeys();
+  if(left.length<lo||right.length<minKeys()){
+    showBanner('err',`这样分不合法：左结点 ${left.length} 个键（至少 ${lo}），右结点 ${right.length} 个键（至少 ${minKeys()}）。${S.m} 阶分裂应把 [${sp.origKeys.slice(0,sp.at).join(' | ')}] 留在左边、[${sp.origKeys.slice(sp.at).join(' | ')}] 搬到右边；请 Ctrl+Z 撤销几步重新分配。`,[]);
+    return false;
+  }
+  if(left.length>maxKeys()||right.length>maxKeys()){
+    showBanner('err',`分完仍有结点超过上限 ${maxKeys()} 个键（左 ${left.length} / 右 ${right.length}），请把更多键搬进 ② 槽。`,[]);return false;
+  }
+  /* 严蔚敏：上升键必须是「左半最大键」（副本），右半必须整体大于左半 */
+  if(left[left.length-1]!==sep){
+    showBanner('err',`上升键 ${sep} 必须是左半最大键 ${left[left.length-1]}：严蔚敏 B+树分裂时「左半最大键的副本」上升到父结点（R9）。请撤销重选。`,[]);
+    return false;
+  }
+  if(!left.every(k=>k<right[0])){
+    showBanner('err',`左半 [${left.join(' | ')}] 必须整体小于右半 [${right.join(' | ')}]，否则破坏搜索树性质（R6）。请撤销重分。`,[]);
+    return false;
+  }
+  const maxRight=right[right.length-1];
+  if(!sp.leaf && n.children.length!==sp.origKeys.length){
+    showBanner('err',`索引结点分裂时孩子指针数不对：现有 ${n.children.length} 个，应为 ${sp.origKeys.length} 个。请先用连线上的 P0/P1 把手补齐再挂载。`,[]);
+    return false;
+  }
+  const p=sp.isRoot?null:findNode(S.root,sp.pId);
+  if(p&&sp.placedV!==null&&p.keys.indexOf(sp.placedV)<0){
+    showBanner('err','③ 插入的上升键已经不在父结点里了，请 Ctrl+Z 撤销到 ③ 之前重做。',[]);return false;
+  }
+  pushHist('手动分裂④ 完成分裂');
+  const kids=n.children.length?n.children.splice(sp.at):[];
+  const R=newNode(right,kids);   /* 新叶的 next 故意留空：接链这一步也要你自己拖 */
+  if(sp.isRoot){
+    if(sp.rootCreated){
+      /* ③ 已把新根建好（[sep] 带左孩子 n），④ 挂右结点并补上右半最大键 */
+      S.root.children.push(R);
+      S.root.keys.push(maxRight);
+      logMsg(`④ 右结点 ${nodeLabel(R)} 挂上新根 ${nodeLabel(S.root)}，索引键 ${maxRight} 就位，树高 +1（L07）`,'s');
+    }else{
+      S.root=newNode([sep,maxRight],[n,R]);
+      logMsg(`④ 新结点 ${nodeLabel(R)} 挂上：原结点是根，索引键 [${sep} | ${maxRight}] 成为新根、两个孩子为 [左, 右]，树高 +1（L07）`,'s');
+    }
+  }else{
+    const idx=sp.pIdx;
+    p.keys[idx]=sep;
+    p.keys.splice(idx+1,0,maxRight);
+    p.children.splice(idx+1,0,R);
+    logMsg(`④ 新结点 ${nodeLabel(R)} 挂为 ${nodeLabel(p)} 的第 ${idx+2} 棵子树：父结点索引键 ${sep}（左半最大）更新到位、${maxRight}（右半最大）作为新索引键插入（L08）`,'s');
+  }
+  S.split=null;
+  /* 分裂后重新布局并居中：丢弃旧的拖拽位置（fx/fy），再把新长出的根 / 新兄弟结点收进视野。 */
+  walkAll(S.root,x=>{x.fx=null;x.fy=null;});
+  refreshAfterTreeChange();
+  fitView();
+  const vv=validate(S.root);
+  const soft=vv.issues.every(x=>['R1','R9','R10'].includes(x.rule)&&(x.rule!=='R1'||x.msg.includes('上溢')));
+  if(p&&p.children.length>maxKeys()&&soft){
+    startSplit(p);
+    refreshAfterTreeChange();
+    showBanner('err',`本次分裂完成，但父结点 ${nodeLabel(p)} 有 ${p.children.length} 棵子树（上限 ${maxKeys()}）又上溢了 —— 请继续用工作台手动分裂它，一级一级往上做，直到整棵树合法（L10 回溯）。`,[]);
+    logMsg('父结点上溢：已开启下一轮手动分裂任务（L10），仍需你自己拖完','w');
+  }else if(!vv.issues.length){
+    showBanner('ok','手动分裂全部完成，B+树恢复合法：上升键、右半键、新结点挂载位置全部由你亲手拖出来，平台没有自动调整。',[]);
+    $('#stepBox').innerHTML='<div class="big">手动分裂完成 · L11</div>左半最大键的副本上升到父结点，索引键与叶链都回到正确状态。若父结点也曾上溢，工作台会对它再开一轮任务（L10），同样由你自己拖完。';
+    renderCode(CODE_SPLIT,'L11');
+  }else if(sp.leaf){
+    showBanner('err',`分裂的结构已经挂好，但 B+树还差最后一步：新叶 ${nodeLabel(R)} 的 ↔ 叶链把手还没接上（R10），${vv.issues.some(x=>x.rule==='R9')?'另有索引键需要同步（R9）':''}。请把左叶的 ↔ 拖到新叶、再把新叶的 ↔ 拖到原后继叶子，链就完整了。`,
+      vv.issues.map(x=>`[${x.rule}] ${x.msg}`));
+    logMsg('叶分裂完成（L07/L08）：新叶尚未接进叶链，请用 ↔ 把手自己重接（L09）','w');
+    $('#stepBox').innerHTML=`<div class="big">还差一步 · 接回叶链（L09）</div>新叶 ${esc(nodeLabel(R))} 已经挂到父结点下，但 next 链还没接：① 把左叶 ${esc(nodeLabel(n))} 的 <b>↔ 把手</b>拖到新叶；② 把新叶的 ↔ 拖到原来的后继叶子。B+树靠这条链做区间扫描，链断了顺序访问会漏数据。`;
+    renderCode(CODE_SPLIT,'L09');
+  }
+  return true;
+}
+/* 把工作台里的卡片拖到删除区 ＝ 放弃本次分裂，暂存的键全部放回原结点 */
+function splitCancel(){
+  const sp=S.split,n=splitNode();
+  if(!sp||!n)return false;
+  pushHist('取消手动分裂');
+  /* ① 是「复制」，没从结点删过键；只需把 ② 搬走的右半键放回原结点 */
+  const back=n.keys.concat(sp.right);
+  back.sort((a,b)=>a-b);
+  n.keys=back;
+  if(sp.placedV!==null&&!sp.isRoot){
+    const p=findNode(S.root,sp.pId),i=p?p.keys.indexOf(sp.placedV):-1;
+    if(i>=0)p.keys.splice(i,1);
+  }
+  if(sp.rootCreated){
+    /* ③ 曾把上升键长成新根：取消时把它撤掉，让原结点重新成为根 */
+    S.root=n;
+  }
+  S.split=null;
+  refreshAfterTreeChange();
+  showBanner('err','已取消手动分裂：暂存的键全部放回原结点，树回到上溢状态（仍报 R1）。也可以点「恢复合法」回滚到上一次合法的树。',[]);
+  logMsg('取消手动分裂，暂存的键已放回原结点','w');
+  return true;
+}
+/* 工作台与右栏引导 */
+function renderSplitBench(){
+  const box=$('#splitBench'),sp=S.split;
+  if(!sp){box.classList.add('hidden');return;}
+  const n=splitNode();
+  if(!n){S.split=null;box.classList.add('hidden');return;}
+  box.classList.remove('hidden');
+  const step=splitStepNo(sp),at=sp.at,sep=sp.origKeys[at-1];
+  const leftHalf=sp.origKeys.slice(0,at),rightHalf=sp.origKeys.slice(at);
+  $('#benchStep').textContent=`第 ${step} / 3 步 · ${sp.leaf?'叶分裂':'索引结点分裂'}`;
+  $('#upLabel').textContent='① ↑ 上升键（副本）';
+  $('#upVal').innerHTML=sp.up!==null
+    ? `<span class="sp-chip" data-kind="spUp" title="拖到${sp.isRoot?'画布空白':'父结点'}＝上升键就位（可选）；拖到删除区＝取消本次分裂">↑ ${esc(sp.up)}</span>`
+    : (sp.placedV!==null?`<span class="bval" style="color:#16a34a">✓ ${esc(sp.placedV)} 已就位</span>`:`<span class="bval">把键拖进来</span>`);
+  $('#rightVal').innerHTML=sp.right.length
+    ? `<span class="sp-chip" data-kind="spRight" title="拖到${sp.isRoot?'画布空白':'父结点'}＝完成分裂；拖到删除区＝取消本次分裂">[ ${sp.right.map(esc).join(' | ')} ]</span>`
+    : `<span class="bval">把右半键逐个拖进来</span>`;
+  const tip=step===1
+    ? `把 ${sep}（左半最大键）拖进 ① 槽（副本，不删）。`
+    : (step===2
+      ? `把右半键逐个拖进 ② 槽（还剩 ${Math.max(0,rightHalf.length-sp.right.length)} 个）。`
+      : `把 ② 的新结点拖到${sp.isRoot?'画布空白':splitTargetName(sp)}。`);
+  $('#benchTip').innerHTML=`建议（L04 at=${at}）：<b>留 [${leftHalf.join(' | ')}]</b> · <b>↑ 复制 ${sep}</b> · <b>→ [${rightHalf.join(' | ')}]</b>。第 ${step} 步：${tip} Ctrl+Z 可撤销；叶分裂后要接回叶链。`;
+}
+/* 切换模式 / 策略后，若树里仍留着上溢结点，补开一个手动分裂任务 */
+function ensureSplitTask(){
+  if(S.mode!=='free'||S.splitPolicy!=='manual'||S.split||!S.root)return;
+  const vv=validate(S.root);
+  if(!vv.issues.length||!vv.issues.some(x=>x.rule==='R1'&&x.msg.includes('上溢')))return;
+  if(vv.issues.some(x=>!['R1','R9','R10'].includes(x.rule)))return;
+  let n=null;walkAll(S.root,x=>{if(!n&&(isLeaf(x)?x.keys.length>maxKeys():x.children.length>maxKeys()))n=x;});
+  if(n)startSplit(n);
+}
+function splitGuide(){
+  const sp=S.split;if(!sp)return;
+  const n=splitNode();if(!n)return;
+  const step=splitStepNo(sp),sep=sp.origKeys[sp.at-1];
+  const rightHalf=sp.origKeys.slice(sp.at);
+  const line=step===1?'L05':(step===2?'L06':(sp.isRoot?'L07':'L08'));
+  const items=[
+    ['①',`把 <b>${sep}</b>（左半最大键）从 ${nodeLabel(n)} 拖进「↑ 上升键」槽（L05，副本，原结点保留）`,sp.up!==null||sp.placedV!==null],
+    ['②',`把右半键 <b>${rightHalf.join('、')}</b> 逐个拖进「→ 新结点」槽（L06）`,sp.right.length>0],
+    ['③',`（仅根上溢）把 ① 的 ↑ 键拖到画布空白＝先预览新根（L07，可跳过）`,sp.placedV!==null],
+    ['④',`把 ② 的新结点拖到${sp.isRoot?'画布空白（长出新根）':'父结点'}＝完成本次分裂（L08）`,false]
+  ];
+  if(sp.leaf)items.push(['⑤','用 <b>↔ 叶链把手</b>把新叶接回链表（L09，B+树特有）',false]);
+  $('#stepBox').innerHTML=`<div class="big">手动${sp.leaf?'叶':'索引结点'}分裂 · 第 ${step} / 3 步 · 伪代码 ${line}</div>`+
+    `<div style="font-size:11.5px;line-height:1.75">`+
+    items.map(([no,txt,done])=>`<div style="color:${done?'#16a34a':'#64748b'}">${done?'✓':'○'} ${no} ${txt}</div>`).join('')+
+    `</div><div style="margin-top:6px;color:#b45309;font-size:11.5px">严蔚敏 B+树分裂：<b>左半最大键的副本</b>上升到父结点（叶与索引结点都只复制、不删键），右半键 / 子树分给新结点。上溢状态会一直保留到你亲手拖完；父结点若再上溢，会对它再开一轮（L10）。</div>`;
+  renderCode(CODE_SPLIT,line);
+}
+function freeInsertAt(nodeId,v){
+  if(S.split){showBanner('err','手动分裂还没做完：请先把底部工作台的 ① ② ③/④ 拖完（或把工作台卡片拖到删除区取消本次分裂），再插入新键',[]);return;}
+  if(!S.root){
+    pushHist(`插入 ${v}`);
+    S.root=newNode([v],[]);
+    S.selNode=S.root.id;S.selKey=-1;
+    logMsg(`空树：把 ${v} 拖进画布，新建叶根结点（数据键都在叶层）`,'s');
+    refreshAfterTreeChange();return;
+  }
+  const n=findNode(S.root,nodeId);
+  if(!n){showBanner('err','没有找到目标结点，请重新拖一次',[]);return;}
+  if(!isLeaf(n)){
+    showBanner('err',`不能把数据键 ${v} 插进灰色索引结点 ${nodeLabel(n)}：B+树的数据全部存放在绿色叶结点，内部结点只放「子树最大键」的副本。请把卡片拖到叶层；想改索引键，请把叶结点里的键拖到这个键格上。`,[]);
+    logMsg(`插入被拒绝：${v} 落到了索引结点（B+树数据只能在叶层）`,'e');return;
+  }
+  pushHist(`插入 ${v}`);
+  let i=n.keys.findIndex(k=>k>v);if(i<0)i=n.keys.length;
+  n.keys.splice(i,0,v);
+  S.selNode=n.id;S.selKey=i;
+  logMsg(`把数据键 ${v} 拖入叶结点 ${nodeLabel(n)}${i===0?'（它成了该叶最小键，记得同步父结点的索引键）':''}`);
+  if(beginSplitIfOverflow(n,v,'插入'))return;
+  refreshAfterTreeChange();
+}
+/* ---------------- 孩子指针操作（自由编辑，纯拖拽把手） ---------------- */
+function ptrTarget(parentId,idx){
+  const p=findNode(S.root,parentId);
+  if(!p||idx<0||idx>=p.children.length)return null;
+  return {p,c:p.children[idx]};
+}
+function isDescendant(node,id){
+  let hit=false;if(node)walkAll(node,n=>{if(n.id===id)hit=true;});return hit;
+}
+/* 空根且只剩 1 棵子树：B+树规定该子树应提升为新根，树高 -1 */
+function emptyRootChild(root){
+  return (root&&root.keys.length===0&&root.children.length===1)?root.children[0]:null;
+}
+function liftRootIfEmpty(p){
+  if(p===S.root&&p.keys.length===0&&p.children.length===1){
+    S.root=p.children[0];S.root.fx=null;S.root.fy=null;
+    logMsg('根结点已空，剩下的子树提升为新根，树高 -1','s');
+    return true;
+  }
+  return false;
+}
+/* 结构差额：孩子数 - 键数。正数＝多指针/少索引键，负数＝少指针/多索引键 */
+function structStatus(root){
+  let few=null,many=null;
+  walkAll(root,n=>{
+    if(!n.children.length)return;
+    const d=n.children.length-n.keys.length;
+    if(d<0&&!few)few={n,d};
+    if(d>0&&!many)many={n,d};
+  });
+  return {few,many};
+}
+function pointerHint(){
+  const v=validate(S.root);
+  const st=structStatus(S.root);
+  const over=v.issues.filter(x=>x.rule==='R1'&&x.msg.includes('上溢'));
+  const others=v.issues.filter(x=>x!==over[0]);
+  let txt;
+  if(!v.issues.length)
+    txt='<div class="big">指针操作完成 · 树已合法</div>孩子指针数与键数重新匹配（孩子数 = 键数），搜索树区间也保持正确。';
+  else if(over.length)
+    txt=`<div class="big">合并后上溢 · 这正是 B+树的关键结论</div>${esc(over[0].msg)}。合并会把两棵子树的<b>数据键 / 孩子指针</b>并进一个结点（索引键是副本，不会下放成数据）；教材里只有当子树已经下溢（只剩 ${minKeys()-1} 个键 / 子树）时才允许合并，此时 ${2*minKeys()} ≤ ${maxKeys()} 才不超上界。现在两棵子树都太满，所以合并必然超限。${others.length?'另外还检出：'+esc(others.map(x=>x.msg).join('；')):''} 可以撤销，或改把多余指针拖到删除区。`;
+  else if(st.few)
+    txt=`<div class="big">只删了指针 · 关键字已全部保留</div>${esc(nodeLabel(st.few.n))} 的 ${st.few.n.keys.length} 个关键字一个都没删；摘除指针后它只剩 ${st.few.n.children.length} 个孩子，按严蔚敏 B+树规则关键字个数 = 子树个数，应为 ${st.few.n.keys.length} 个，于是<b>多出一个索引键</b>。下一步由你决定：把多余的索引键拖到删除区、拖到别的结点迁移走，或把子树指针重挂回来 / 点撤销。指针和关键字是两次独立操作，系统不会替你删键。`;
+  else if(st.many)
+    txt=`<div class="big">多出一个孩子指针</div>${esc(nodeLabel(st.many.n))} 少了一个索引键却还有 ${st.many.n.children.length} 个孩子。请把连线上的<b>相邻两个指针把手</b>拖到一起＝合并两棵子树（索引键不下降，合并后按子树最大键重算）；或把多余的指针拖到删除区＝连同子树一起摘除（父结点剩下的索引键仍会保留）。`;
+  else
+    txt=`<div class="big">指针操作完成 · 仍有违规</div>${esc(v.issues[0].msg)}。B+树的指针不能随便改：交换会打乱子树区间，重挂载会让目标结点多一个孩子却没多索引键。可点「恢复合法」回滚。`;
+  $('#stepBox').innerHTML=txt;
+}
+/* 把相邻两个指针合并成一个：合并数据键 / 孩子，索引键是副本不下放，局部重算 */
+function mergePointers(pId,i,j){
+  const a=Math.min(i,j), t=ptrTarget(pId,a);
+  if(!t||a+1>=t.p.children.length){showBanner('err','这两个指针不相邻，无法合并子树',[]);return;}
+  const p=t.p,L=p.children[a],R=p.children[a+1];
+  /* 少指针 / 多索引键 的状态下，合并解决不了问题，反而会把父结点的键再搬走一次 */
+  if(p.children.length<p.keys.length){
+    showBanner('err','这个结点现在少的是孩子指针、多的是索引键，合并指针修不好；请先把多余的索引键拖到删除区（或迁移到别的结点），或把子树指针重挂回来',[]);
+    return;
+  }
+  pushHist(`合并指针 P${a} 与 P${a+1}`);
+  const surplus=p.children.length===p.keys.length+1;   /* 索引键已被删，多出一个指针 */
+  let sep=null,fromPending=false;
+  if(surplus){
+    if(S.pendingSep&&S.pendingSep.pId===p.id){
+      sep=S.pendingSep.v;fromPending=true;S.pendingSep=null;
+    }
+  }else if(a<p.keys.length){
+    sep=p.keys[a];p.keys.splice(a,1);
+  }
+  /* 严蔚敏 B+树：索引键只是叶键副本（子树最大键），合并时不下放成数据；只合并数据键 / 孩子，再局部重算 L 的索引键 */
+  L.keys.push(...R.keys);
+  L.children.push(...R.children);
+  refreshIndex(L);
+  p.children.splice(a+1,1);
+  S.selNode=p.id;S.selKey=-1;
+  liftRootIfEmpty(p);
+  logMsg(fromPending
+    ?`合并 P${a}、P${a+1}：暂存的索引键 ${sep} 不下降（副本），两棵子树并成一个，L 的索引键已按子树最大键重算`
+    :(sep!==null?`合并 P${a}、P${a+1}：父结点删除索引键 ${sep}，两棵子树并成 ${nodeLabel(L)}（副本不下放为数据）`
+      :`合并 P${a}、P${a+1}：两棵子树并成 ${nodeLabel(L)}，但没有可用的索引键，孩子数会不匹配`),'s');
+  refreshAfterTreeChange();pointerHint();
+}
+/* 交换两个指针指向的子树（只改指针，不动键） */
+function swapPointers(pId,i,qId,j){
+  const a=ptrTarget(pId,i),b=ptrTarget(qId,j);
+  if(!a||!b)return;
+  pushHist('交换两个指针');
+  a.p.children[i]=b.c;b.p.children[j]=a.c;
+  S.selNode=a.p.id;S.selKey=-1;
+  logMsg(`交换指针指向：${nodeLabel(a.c)} 与 ${nodeLabel(b.c)} 的子树位置互换（键未改动）`,'w');
+  refreshAfterTreeChange();pointerHint();
+}
+/* 把指针指向的子树挂到另一个结点下：只改指针，两端的关键字都保留 */
+function remountPointer(pId,idx,dstId){
+  const t=ptrTarget(pId,idx),dst=findNode(S.root,dstId);
+  if(!t||!dst)return;
+  if(dst===t.c||isDescendant(t.c,dstId)){showBanner('err','不能把子树挂到它自己的内部，会形成环',[]);return;}
+  pushHist('重挂载子树');
+  const c=t.c;
+  t.p.children.splice(idx,1);
+  dst.children.push(c);
+  liftRootIfEmpty(t.p);
+  S.selNode=dst.id;S.selKey=-1;
+  logMsg(`把 P${idx} 指向的 ${nodeLabel(c)} 从 ${nodeLabel(t.p)} 摘下，挂到 ${nodeLabel(dst)} 下；只移动了指针，两个结点的关键字都没动，需要自己补/删索引键`,'w');
+  refreshAfterTreeChange();pointerHint();
+}
+/* 删除一个指针：只摘除该孩子指针及其子树，父结点的关键字一个都不删 */
+function deletePointer(pId,idx){
+  const t=ptrTarget(pId,idx);
+  if(!t)return;
+  const p=t.p,c=t.c;
+  pushHist(`删除指针 P${idx}`);
+  p.children.splice(idx,1);
+  liftRootIfEmpty(p);
+  S.selNode=p.id;S.selKey=-1;
+  logMsg(`删除指针 P${idx} 及子树 ${nodeLabel(c)}：父结点的 ${p.keys.length} 个关键字全部保留，只少了一个孩子指针`,'w');
+  refreshAfterTreeChange();pointerHint();
+}
+function freeDeleteKey(id,idx){
+  const n=findNode(S.root,id);
+  if(!n||idx<0||idx>=n.keys.length)return;
+  pushHist(`删除键 ${n.keys[idx]}`);
+  const v=n.keys.splice(idx,1)[0];
+  S.selNode=n.id;S.selKey=-1;
+  const internal=n.children.length>0;
+  if(internal){
+    S.pendingSep={pId:n.id,idx,v};
+    logMsg(`把索引键 ${v} 拖进删除区：该副本暂存为「待处理索引键」，父结点现在多出一个孩子指针（B+树不会把它下放成数据）`,'w');
+  }else{
+    S.pendingSep=null;
+    logMsg(`把键 ${v} 从 ${nodeLabel(n)} 拖进删除区`);
+  }
+  refreshAfterTreeChange();
+  if(internal){
+    $('#stepBox').innerHTML=`<div class="big">删除索引键 → 需要操作指针</div>`+
+      `严蔚敏 B+树的内部结点只存「子树最大键」的副本：删掉 ${v} 后 ${nodeLabel(n)} 少了一个索引键，却还留着 ${n.children.length} 个孩子指针（R7 键数≠子树数）。`+
+      `把连线上的<b>相邻两个指针把手</b>（P0 / P1…）拖到一起＝合并子树；`+
+      `或把多余的指针拖到删除区＝连同子树一起摘除（父结点剩下的索引键不会被动）。合并后索引键可能不等于新的子树最大键（R9），再用叶键同步即可。`;
+  }else if(S.staleKeys.length){
+    const st=S.staleKeys[0];
+    $('#stepBox').innerHTML=`<div class="big">删了叶最大键 → 索引键待同步（R9）</div>`+
+      `数据键 ${v} 已从叶层删除，父结点里的索引键 <b>${st.cur}</b> 还是旧的最大值，已用<b>橙色虚线框</b>高亮（框内下方标注「→${st.want}」）。`+
+      `请把该子树<b>剩下键里的最大键 ${st.want}</b> 从绿色叶结点拖到那个橙色键格上（只复制、不动叶数据），索引键就更新为 ${st.want} 了。这正是 B+树删除比 B-树多出来的一步。`;
+  }
+}
+/* 叶键 → 索引结点的键格：把叶键的「副本」写进索引键（源叶数据保持不变），用来修复 R9 */
+function syncIndex(d,t){
+  const src=findNode(S.root,d.id),dst=findNode(S.root,t.id);
+  if(!src||!dst||isLeaf(dst)||d.idx<0||d.idx>=src.keys.length)return false;
+  if(!isLeaf(src)){showBanner('err','同步索引键请用叶结点里的数据键；灰色索引结点里的键本身不是数据',[]);return false;}
+  const v=src.keys[d.idx];
+  pushHist(`同步索引键 ${v}`);
+  /* 优先：目标结点里正好有待同步的高亮键格，且拖来的正是该子树的新最大键 → 直接写进那个格子（即使松手时命中略偏也不会写错） */
+  const st=S.staleKeys.find(s=>s.id===dst.id&&s.want===v);
+  if(st)dst.keys[st.idx]=v;
+  else if(t.idx>=0&&t.idx<dst.keys.length)dst.keys[t.idx]=v;
+  else{let i=dst.keys.findIndex(k=>k>v);if(i<0)i=dst.keys.length;dst.keys.splice(i,0,v);}
+  S.selNode=dst.id;S.selKey=-1;
+  logMsg(`把叶键 ${v} 拖到索引结点 ${nodeLabel(dst)}：源叶数据一个没动，只是同步了「子树最大键」副本（R9 / L11）`,'s');
+  if(beginSplitIfOverflow(dst,v,'同步索引键'))return true;
+  refreshAfterTreeChange();
+  return true;
+}
+/* 键 → 别的结点：按源/目标类型分流
+   叶键→叶结点＝迁移数据键；叶键→索引结点＝同步索引副本；
+   索引键→索引结点＝迁移该键对应的子树（合并原语）；索引键→叶结点＝拒绝（副本不是数据）。 */
+function moveKey(d,t){
+  if(S.split){showBanner('err','手动分裂还没做完：请先完成或取消底部工作台里的分裂步骤，再迁移其它键',[]);return;}
+  const src=findNode(S.root,d.id),dst=findNode(S.root,t.id);
+  if(!src||!dst||d.idx<0||d.idx>=src.keys.length)return;
+  const sl=isLeaf(src), dl=isLeaf(dst);
+  if(!sl && !dl){ moveSubtree(d,t); return; }   /* 索引键 → 索引结点：迁移子树（合并） */
+  if(!sl && dl){ showBanner('err',`索引键只是「子树最大键」的副本，不是数据，不能迁到叶结点 ${nodeLabel(dst)}。要合并子树，请把它拖到另一个灰色索引结点。`,[]); return; }
+  if(sl && !dl){ syncIndex(d,t); return; }      /* 叶键 → 索引结点：同步副本 */
+  if(src.id===dst.id)return;
+  pushHist(`迁移数据键 ${src.keys[d.idx]}`);
+  const v=src.keys.splice(d.idx,1)[0];
+  let i=dst.keys.findIndex(k=>k>v);if(i<0)i=dst.keys.length;
+  dst.keys.splice(i,0,v);
+  S.selNode=dst.id;S.selKey=i;
+  logMsg(`把数据键 ${v} 从 ${nodeLabel(src)} 迁到叶结点 ${nodeLabel(dst)}`);
+  if(beginSplitIfOverflow(dst,v,'迁移'))return;
+  refreshAfterTreeChange();
+}
+
+/* 索引键 → 索引结点：把该键对应的「子树」整体迁到目标索引结点下（合并原语）。
+   严蔚敏 B+树里索引键只是子树最大键副本，拖动索引键＝拖动它代表的子树；键与子树成对移动。 */
+function moveSubtree(d,t){
+  const src=findNode(S.root,d.id),dst=findNode(S.root,t.id);
+  if(!src||!dst||isLeaf(src)||isLeaf(dst))return false;
+  if(d.idx<0||d.idx>=src.children.length)return false;
+  if(src.id===dst.id)return false;
+  const child=src.children[d.idx];
+  if(isDescendant(child,dst.id)){showBanner('err','不能把子树挂到它自己的内部，会形成环',[]);return false;}
+  pushHist(`迁移子树 ${nodeLabel(child)}`);
+  src.children.splice(d.idx,1);
+  src.keys.splice(d.idx,1);
+  const mk=maxKeyOf(child);
+  let i=dst.keys.findIndex(k=>k>mk);if(i<0)i=dst.keys.length;
+  dst.children.splice(i,0,child);
+  dst.keys.splice(i,0,mk);
+  S.selNode=dst.id;S.selKey=-1;
+  logMsg(`把子树 ${nodeLabel(child)}（最大键 ${mk}）从 ${nodeLabel(src)} 迁到索引结点 ${nodeLabel(dst)}`,'s');
+  /* 源结点被搬空（0 子树 0 键）：非根→从父结点摘除；根→整棵树空 */
+  if(src.children.length===0){
+    if(src===S.root){ S.root=null; S.selNode=null; S.selKey=-1; }
+    else{
+      const {p,idx}=findParent(S.root,src.id);
+      if(p&&idx>=0){ p.children.splice(idx,1); p.keys.splice(idx,1); S.selNode=p.id; S.selKey=-1; }
+      logMsg(`源结点 ${nodeLabel(src)} 已搬空，从父结点摘除`,'w');
+    }
+  }
+  if(beginSplitIfOverflow(dst,mk,'迁移子树'))return true;
+  refreshAfterTreeChange();
+  return true;
+}
+function freeDeleteSubtree(id){
+  if(!S.root)return;
+  const n=findNode(S.root,id);
+  if(!n)return;
+  if(S.root.id===id){
+    /* 空根不是「清空整棵树」：丢弃空根让子树提升为新根，层数 -1 */
+    if(n.keys.length===0&&n.children.length>1){
+      showBanner('err',`空根还挂着 ${n.children.length} 棵子树，不能整体丢弃。请先把多余的指针拖到相邻把手合并、或拖到删除区摘除，直到只剩 1 棵子树，再把空根拖进来完成减层`,[]);
+      return;
+    }
+    if(n.keys.length===0&&n.children.length===1){
+      pushHist('空根提升子树为新根');
+      const child=n.children[0];
+      S.root=child;S.root.fx=null;S.root.fy=null;
+      /* 拖动空根时整棵树被临时平移过，丢弃这些临时坐标，恢复自动布局 */
+      walkAll(S.root,x=>{x.fx=null;x.fy=null;});
+      S.selNode=null;S.selKey=-1;S.pendingSep=null;
+      refreshAfterTreeChange();
+      fitView();
+      const v=validate(S.root);
+      if(!v.issues.length)
+        showBanner('ok',`已丢弃空根：${nodeLabel(child)} 提升为新根，树的层数减少 1 层（可撤销）`,[]);
+      else
+        showBanner('err',`空根已丢弃，${nodeLabel(child)} 提升为新根（层数 -1）；还剩 ${v.issues.length} 处违规：${v.issues[0].msg}`,v.issues.map(x=>`[${x.rule}] ${x.msg}`));
+      $('#stepBox').innerHTML='<div class="big">空根已丢弃 · 层数减少 1</div>B+树规定：根结点没有关键字、且只剩 1 棵子树时，该子树直接成为新根，树高 −1。<b>键值和孩子指针一个都没改</b>，只是根引用下移了一层。可点「撤销」回到空根状态。';
+      logMsg(`把空根拖进删除区：子树 ${nodeLabel(child)} 提升为新根，层数 -1`,'s');
+      return;
+    }
+    pushHist('清空整棵树');
+    S.root=null;S.selNode=null;S.selKey=-1;S.pendingSep=null;
+    logMsg('把根结点拖进删除区，树已清空','w');
+    refreshAfterTreeChange();return;
+  }
+  const {p,idx}=findParent(S.root,id);
+  if(!p||idx<0){showBanner('err','没有找到这棵子树的父结点',[]);return;}
+  const c=p.children[idx];
+  p.children.splice(idx,1);
+  S.selNode=p.id;S.selKey=-1;
+  logMsg(`拖走子树 ${nodeLabel(c)}：只摘除了一个孩子指针，父结点的 ${p.keys.length} 个关键字全部保留`);
+  refreshAfterTreeChange();pointerHint();
+}
+/* ---------------- 叶链指针（自由编辑，纯拖拽 ↔ 把手） ---------------- */
+function chainNode(id){ const n=findNode(S.root,id); return n&&isLeaf(n)?n:null; }
+function chainHint(){
+  const v=validate(S.root),cd=chainDiagnose(S.root);
+  const ok=!v.issues.some(x=>x.rule==='R10');
+  $('#stepBox').innerHTML=`<div class="big">${ok?'叶链已完整 · R10 通过':'叶链还没接好 · R10 违规'}</div>`+
+    (ok?`从最左叶沿 next 恰好按中序走完全部 ${cd.expected.length} 片叶，最后一叶 next 为空；区间扫描不会漏数据。`
+       :esc(cd.problems.join('；')))+' '+
+    `<div style="margin-top:6px;font-size:11.5px;color:#b45309">把某片叶右侧的 <b>↔ 把手</b>拖到下一片叶＝重接 next；拖到另一个 ↔ ＝交换两条链；拖到删除区＝断开。<b>一次手势只改链指针</b>，数据键与索引键都不动。</div>`;
+}
+function cutChain(id){
+  const n=chainNode(id);if(!n)return;
+  pushHist('断开叶链 '+nodeLabel(n));
+  n.nextId=null;
+  logMsg(`把 ${nodeLabel(n)} 的 ↔ 拖到删除区：next 已断开，数据键一个没动（R10 会报错，需要自己接回）`,'w');
+  refreshAfterTreeChange();chainHint();
+}
+function reLinkChain(id,dstId){
+  const n=chainNode(id),d=chainNode(dstId);
+  if(!n||!d){showBanner('err','叶链只能指向绿色叶结点；灰色索引结点不在链上',[]);return;}
+  if(n===d){showBanner('err','不能把叶链指回自己，会形成环',[]);return;}
+  pushHist('重接叶链');
+  n.nextId=d.id;
+  logMsg(`把 ${nodeLabel(n)} 的 ↔ 拖到 ${nodeLabel(d)}：next 现在指向它；只改链指针，键一个没动`,'s');
+  refreshAfterTreeChange();chainHint();
+}
+function swapChains(a,b){
+  const x=chainNode(a),y=chainNode(b);
+  if(!x||!y||x===y)return;
+  pushHist('交换两条叶链');
+  const t=x.nextId;x.nextId=y.nextId;y.nextId=t;
+  logMsg(`交换 ${nodeLabel(x)} 与 ${nodeLabel(y)} 的 next 指向（只改链指针）`,'w');
+  refreshAfterTreeChange();chainHint();
+}
+function clearTree(){
+  stopReplay();pushHist('清空树');
+  S.root=null;S.selNode=null;S.selKey=-1;S.split=null;
+  S.palette=defaultPalette();
+  refresh();draw();
+  logMsg('已清空树：把托盘卡片拖到画布中央即可新建根结点','w');
+}
+
+/* ---------------- 拖拽落点 → 树操作（自动维护） ---------------- */
+function autoInsertKey(v){
+  if(dataKeys(S.root).includes(v)){
+    showBanner('err',`键值 ${v} 已存在，B+树不允许重复关键字`,[]);
+    logMsg(`插入被拒绝：重复键 ${v}`,'e');return;
+  }
+  stopReplay();pushHist('自动插入 '+v);
+  const steps=[];
+  S.root=autoInsert(S.root,v,steps);
+  refreshAfterTreeChange();
+  startReplay(steps,CODE_INSERT,'插入 '+v);
+  logMsg(`按算法插入 ${v} 完成，共 ${steps.length} 步`,'s');
+}
+function autoDeleteKey(v){
+  if(!S.root||!dataKeys(S.root).includes(v)){
+    showBanner('err',`树中没有键值 ${v}，无法删除`,[]);
+    logMsg(`删除被拒绝：键 ${v} 不存在`,'e');return;
+  }
+  stopReplay();pushHist('自动删除 '+v);
+  const steps=[];
+  S.root=autoRemove(S.root,v,steps).root;
+  refreshAfterTreeChange();
+  startReplay(steps,CODE_DELETE,'删除 '+v);
+  logMsg(`按算法删除 ${v} 完成，共 ${steps.length} 步`,'s');
+}
+
+/* ---------------- 松手：把一次拖拽翻译成树操作 ---------------- */
+function applyDrop(d,t){
+  if(d.kind==='palette'&&t.type==='trash'){
+    S.palette=S.palette.filter(v=>v!==d.v);
+    renderPalette();logMsg(`托盘移除卡片 ${d.v}`);return;
+  }
+  if(t.type==='palette'||t.type==='none')return;   /* 拖回托盘 / 拖出界面 ＝ 取消本次拖拽 */
+  /* 手动分裂工作台：卡片 → 父结点 / 画布 / 删除区；树上的键 → 两个槽 */
+  if(d.kind==='spUp'||d.kind==='spRight'){
+    if(!S.split)return;
+    if(t.type==='trash'){splitCancel();return;}
+    if(d.kind==='spUp'){splitPlaceUp(t);return;}
+    splitMount(t);return;
+  }
+  if(d.kind==='key'&&(t.type==='upSlot'||t.type==='rightSlot')){
+    if(!S.split)return;
+    if(t.type==='upSlot')splitTakeUp(d.id,d.idx); else splitTakeRight(d.id,d.idx);
+    return;
+  }
+  if(d.kind==='chain'){
+    if(S.mode==='auto'){showBanner('err','自动维护模式由算法自己重建叶链，不能手动拖；请切到自由编辑',[]);return;}
+    if(t.type==='trash'){cutChain(d.id);return;}
+    if(t.type==='chain'){swapChains(d.id,t.id);return;}
+    if(t.type==='node'){reLinkChain(d.id,t.id);return;}
+    showBanner('err','叶链没有改动：请把 ↔ 把手拖到下一片叶（重接）、另一个 ↔（交换）或删除区（断开）',[]);
+    return;
+  }
+  if(d.kind==='ptr'){
+    if(S.mode==='auto'){showBanner('err','自动维护模式由算法自己维护孩子指针，不能手动拖；请切到自由编辑',[]);return;}
+    if(t.type==='trash'){deletePointer(d.parent,d.idx);return;}
+    if(t.type==='ptr'){
+      if(t.parent===d.parent&&Math.abs(t.idx-d.idx)===1){mergePointers(d.parent,d.idx,t.idx);return;}
+      if(t.parent===d.parent&&t.idx===d.idx)return;
+      swapPointers(d.parent,d.idx,t.parent,t.idx);return;
+    }
+    if(t.type==='node'){remountPointer(d.parent,d.idx,t.id);return;}
+    showBanner('err','指针没有改动：请拖到相邻把手（合并）、其它把手（交换）、结点（重挂载）或删除区（摘除）',[]);
+    return;
+  }
+  if(S.mode==='auto'){
+    if(d.kind==='palette'&&(t.type==='node'||t.type==='canvas')){autoInsertKey(d.v);return;}
+    if(d.kind==='key'&&t.type==='trash'){autoDeleteKey(d.v);return;}
+    if(d.kind==='node'&&t.type==='trash'){
+      showBanner('err','自动维护模式下不能手动删子树：请把结点里的「键」拖到删除区，或切到自由编辑',[]);return;
+    }
+    if(d.kind==='key'&&t.type==='node'){
+      showBanner('err','自动维护模式会自己决定键的位置，不能手动迁移；需要手动练习请切到自由编辑',[]);return;
+    }
+    if(d.kind==='node'){logMsg('拖动子树调整了布局位置');draw();return;}
+    showBanner('err','请把卡片拖到树上（插入），或把键拖到删除区（删除）',[]);return;
+  }
+  if(d.kind==='palette'){
+    if(t.type==='node'){freeInsertAt(t.id,d.v);return;}
+    if(t.type==='canvas'&&!S.root){freeInsertAt(null,d.v);return;}
+    showBanner('err',`要把 ${d.v} 插入 B+树，请把卡片拖到具体的结点上（空树时拖到画布中央）`,[]);
+    return;
+  }
+  if(d.kind==='key'){
+    if(t.type==='trash'){freeDeleteKey(d.id,d.idx);return;}
+    if(t.type==='node'&&t.id!==d.id){moveKey(d,t);return;}
+    showBanner('err','删除键请拖到右下角删除区；叶键→另一片叶＝迁移数据键，叶键→灰色索引键格＝同步副本，索引键→另一索引结点＝迁移子树（合并）',[]);
+    return;
+  }
+  if(d.kind==='node'){
+    if(t.type==='trash'){freeDeleteSubtree(d.id);return;}
+    const n=findNode(S.root,d.id);
+    logMsg(`移动了结点 ${nodeLabel(n)}（连同子树）的位置`);
+    draw();
+  }
+}
+
+/* ---------------- 重置 / 随机 / 阶数 ---------------- */
+function resetSample(silent){
+  stopReplay();pushHist('重置为示例树');
+  S.root=sampleTree(S.m);S.selNode=null;S.selKey=-1;S.split=null;
+  S.pan={x:0,y:0};S.scale=1;
+  refresh();fitView();
+  if(!silent)logMsg(`已载入 ${S.m} 阶示例树`);
+}
+function randomTree(){
+  stopReplay();pushHist('随机生成');
+  S.root=null;S.split=null;
+  const used=new Set();
+  const N=S.m===3?11:(S.m===4?16:22);
+  while(used.size<N){
+    const v=Math.floor(Math.random()*99)+1;
+    if(used.has(v))continue;
+    used.add(v);
+    S.root=autoInsert(S.root,v,null);
+  }
+  S.selNode=null;S.selKey=-1;
+  refresh();fitView();logMsg(`随机插入 ${N} 个键，生成合法 ${S.m} 阶 B+树`,'s');
+}
+function changeOrder(m){
+  if(S.rpTimer){clearInterval(S.rpTimer);S.rpTimer=null;}
+  stopReplay();
+  S.m=m;S.selNode=null;S.selKey=-1;S.split=null;
+  S.root=sampleTree(m);
+  S.pan={x:0,y:0};S.scale=1;
+  S.hist=[];S.future=[];
+  S.lastValid=cloneTree(S.root);
+  refresh();fitView();
+  logMsg(`阶数切换为 m=${m}，已重建该阶数的合法示例树（键数范围 ${minKeys()}~${maxKeys()}）`,'w');
+}
+function fitView(){
+  if(!S.root)return;
+  computeLayout(S.root);
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  walkAll(S.root,n=>{
+    minX=Math.min(minX,nx(n)-n._w/2);maxX=Math.max(maxX,nx(n)+n._w/2);
+    minY=Math.min(minY,ny(n)-NODE_H/2);maxY=Math.max(maxY,ny(n)+NODE_H/2+(S.showChain?60:0));
+  });
+  const r=$('#stage').getBoundingClientRect();
+  const w=maxX-minX+130,h=maxY-minY+90;
+  S.scale=Math.min(1.15,Math.max(.42,Math.min((r.width-40)/w,(r.height-40)/h)));
+  S.pan={x:r.width/2-((minX+maxX)/2)*S.scale,y:r.height/2-((minY+maxY)/2)*S.scale};
+  draw();
+}
+
+/* ---------------- 纯拖拽交互 ---------------- */
+let DRAG=null, panning=null;
+function toWorld(e){
+  const r=$('#stage').getBoundingClientRect();
+  return {x:(e.clientX-r.left-S.pan.x)/S.scale,y:(e.clientY-r.top-S.pan.y)/S.scale};
+}
+function subtreeNodes(n){const a=[];walkAll(n,x=>a.push(x));return a;}
+function hitTest(x,y){
+  const el=document.elementFromPoint(x,y);
+  if(!el)return {type:'none'};
+  if(el.closest('#trash'))return {type:'trash'};
+  if(el.closest('.tray'))return {type:'palette'};
+  if(el.closest('#slotUp'))return {type:'upSlot'};
+  if(el.closest('#slotRight'))return {type:'rightSlot'};
+  const ch=el.closest('.chain');
+  if(ch&&ch.closest('#chainG'))return {type:'chain',id:Number(ch.dataset.id)};
+  const ptr=el.closest('.ptr');
+  if(ptr&&ptr.closest('#edgeG'))
+    return {type:'ptr',parent:Number(ptr.dataset.parent),idx:Number(ptr.dataset.idx)};
+  const node=el.closest('.node');
+  if(node&&node.closest('#nodeG')){
+    const cell=el.closest('.cell');
+    return {type:'node',id:Number(node.dataset.id),
+            idx:(cell&&cell.dataset.idx!==undefined)?Number(cell.dataset.idx):-1};
+  }
+  if(el.closest('#stage'))return {type:'canvas'};
+  return {type:'none'};
+}
+function ghostLabel(d){
+  if(d.kind==='palette'||d.kind==='key')return String(d.v);
+  if(d.kind==='ptr')return `P${d.idx}`;
+  if(d.kind==='chain')return '↔';
+  if(d.kind==='spUp')return '↑ '+String(d.v);
+  if(d.kind==='spRight')return '['+(d.keys||[]).join(' | ')+']';
+  return nodeLabel(findNode(S.root,d.id));
+}
+function showGhost(text){$('#ghostVal').textContent=text;$('#ghost').classList.remove('hidden');}
+function moveGhost(x,y){const g=$('#ghost');g.style.left=x+'px';g.style.top=y+'px';}
+function hideGhost(){$('#ghost').classList.add('hidden');}
+function clearDropTargets(){
+  document.querySelectorAll('.node.drop').forEach(x=>x.classList.remove('drop'));
+  document.querySelectorAll('.cell.drop').forEach(x=>x.classList.remove('drop'));
+  document.querySelectorAll('.ptr.drop').forEach(x=>x.classList.remove('drop'));
+  document.querySelectorAll('.chain.drop').forEach(x=>x.classList.remove('drop'));
+  document.querySelectorAll('.bslot.drop').forEach(x=>x.classList.remove('drop'));
+  $('#trash').classList.remove('hot');
+}
+/* 拖指针把手时，实时说明松手会发生什么 */
+function pointerAction(d,t){
+  const a=ptrTarget(d.parent,d.idx);
+  if(!a)return {text:'这个指针已失效',bad:true};
+  const L=nodeLabel(a.c);
+  if(t.type==='trash')return {text:`松手删除指针 P${d.idx} 及子树 ${L}（父结点关键字全部保留，不删键）`,bad:false};
+  if(t.type==='ptr'){
+    if(t.parent===d.parent&&Math.abs(t.idx-d.idx)===1){
+      const surplus=a.p.children.length===a.p.keys.length+1;
+      return {text:surplus
+        ?`松手合并 P${d.idx} 与 P${t.idx}：暂存的索引键不放回（副本），两个指针合为一个`
+        :`松手合并 P${d.idx} 与 P${t.idx}：两棵子树并成一个，索引键按子树最大键重算`,bad:false};
+    }
+    if(t.parent===d.parent&&t.idx===d.idx)return {text:'这是同一个指针',bad:true};
+    return {text:`松手交换 ${L} 与另一棵子树的位置（只换指针，不动键）`,bad:false};
+  }
+  if(t.type==='node'){
+    const dst=findNode(S.root,t.id);
+    return {text:`松手把子树 ${L} 重挂到 ${nodeLabel(dst)} 下（目标结点需自己补一个索引键）`,bad:false};
+  }
+  return {text:'指针 → 相邻把手＝合并 · 删除区＝摘除 · 结点＝重挂载 · 其它把手＝交换',bad:false};
+}
+function paintDropTarget(d,t){
+  clearDropTargets();
+  const tip=$('#ghostTip');
+  /* 叶链 ↔ 把手 */
+  if(d.kind==='chain'){
+    const src=chainNode(d.id);
+    if(t.type==='trash'){
+      $('#trash').classList.add('hot');
+      tip.textContent=`松手断开 ${nodeLabel(src)} 的 next（只改链指针，数据键一个不动）`;
+    }else if(t.type==='chain'){
+      const el=document.querySelector(`#chainG .chain[data-id="${t.id}"]`);
+      if(el)el.classList.add('drop');
+      tip.textContent=`松手交换 ${nodeLabel(src)} 与 ${nodeLabel(chainNode(t.id))} 的 next 指向`;
+    }else if(t.type==='node'){
+      const dst=findNode(S.root,t.id),good=!!dst&&isLeaf(dst)&&dst!==src;
+      if(good){const el=document.querySelector(`#nodeG .node[data-id="${t.id}"]`);if(el)el.classList.add('drop');}
+      tip.textContent=good?`松手把 ${nodeLabel(src)} 的 next 重接到叶 ${nodeLabel(dst)}`:'叶链只能指向另一片绿色叶结点';
+      tip.classList.toggle('bad',!good);return;
+    }else tip.textContent='↔ → 叶子＝重接 next · 另一个 ↔ ＝交换 · 删除区＝断开';
+    tip.classList.toggle('bad',false);
+    return;
+  }
+  /* 工作台里的卡片：拖到父结点 / 画布完成步骤，拖到删除区取消本次分裂 */
+  if(d.kind==='spUp'||d.kind==='spRight'){
+    const sp=S.split;
+    const good=!!sp&&splitTargetOK(sp,t);
+    if(t.type==='trash')$('#trash').classList.add('hot');
+    if(good&&sp&&!sp.isRoot){
+      const el=document.querySelector(`#nodeG .node[data-id="${sp.pId}"]`);
+      if(el)el.classList.add('drop');
+    }
+    tip.textContent=t.type==='trash'
+      ? '松手取消本次手动分裂，暂存的键全部放回原结点'
+      : (good
+        ? (d.kind==='spUp'
+          ? `松手让上升键先插入${sp.isRoot?'新根':'父结点'}（③ 可选细分，L08/L09）`
+          : `松手完成本次分裂：新结点挂到${sp.isRoot?'新根下，树高 +1':'父结点'}，上升键同时就位（④ L09）`)
+        : `请拖到${sp?splitTargetName(sp):'父结点'}；拖到删除区＝取消本次分裂`);
+    tip.classList.toggle('bad',!good&&t.type!=='trash');
+    return;
+  }
+  /* 树上的键拖进工作台的两个槽 */
+  if(d.kind==='key'&&(t.type==='upSlot'||t.type==='rightSlot')){
+    const el=t.type==='upSlot'?$('#slotUp'):$('#slotRight');
+    if(el)el.classList.add('drop');
+    tip.textContent=t.type==='upSlot'
+      ? '松手把这个键定为 ① 的复制 / 上升键（L05 叶 / L06 内部）'
+      : '松手把这个键搬进新结点（② L06）';
+    tip.classList.toggle('bad',false);
+    return;
+  }
+  if(d.kind==='ptr'){
+    const r=pointerAction(d,t);
+    if(t.type==='trash')$('#trash').classList.add('hot');
+    if(t.type==='ptr'){
+      const el=document.querySelector(`#edgeG .ptr[data-parent="${t.parent}"][data-idx="${t.idx}"]`);
+      if(el)el.classList.add('drop');
+    }
+    if(t.type==='node'){
+      const el=document.querySelector(`#nodeG .node[data-id="${t.id}"]`);
+      if(el)el.classList.add('drop');
+    }
+    tip.textContent=r.text;tip.classList.toggle('bad',r.bad);
+    return;
+  }
+  let text='',bad=false;
+  if(d.kind==='node'&&t.type!=='trash'){
+    text='移动整棵子树的位置';
+  }else if(t.type==='trash'){
+    $('#trash').classList.add('hot');
+    if(d.kind==='node'){
+      bad=S.mode==='auto';
+      const n=findNode(S.root,d.id),isRoot=!!(n&&S.root&&S.root.id===d.id);
+      if(bad)text='自动模式不能删子树';
+      else if(isRoot&&emptyRootChild(S.root))text='松手丢弃空根，子树提升为新根（层数 -1）';
+      else if(isRoot&&n.keys.length===0)text=`空根还有 ${n.children.length} 棵子树，请先合并或摘除多余指针`;
+      else if(isRoot)text='松手清空整棵树（可撤销）';
+      else text=`松手摘除子树 ${nodeLabel(n)}，父结点键保留`;
+    }else if(d.kind==='palette')text='松手移除这张卡片';
+    else text=S.mode==='auto'?'松手按算法删除该键':'松手删除该键';
+  }else if(t.type==='node'&&d.kind!=='node'){
+    const el=document.querySelector(`#nodeG .node[data-id="${t.id}"]`);
+    if(el){
+      el.classList.add('drop');
+      const c=t.idx>=0?el.querySelector(`.cell[data-idx="${t.idx}"]`):null;
+      if(c)c.classList.add('drop');
+    }
+    const L=nodeLabel(findNode(S.root,t.id));
+    const dst=findNode(S.root,t.id),toIdx=!!dst&&!isLeaf(dst);
+    if(S.mode==='auto'){
+      bad=d.kind==='key';
+      text=bad?'自动模式不能手动迁移键':`松手按算法插入数据键 ${d.v}`;
+    }else if(d.kind==='palette'){
+      text=toIdx?`数据键不能插进索引结点 ${L}（B+树只允许插叶）`:`插入数据键 ${d.v} 到叶 ${L}`;
+      bad=toIdx;
+    }else{
+      const srcN=findNode(S.root,d.id), srcIsLeaf=!!srcN&&isLeaf(srcN);
+      if(toIdx){
+        if(!srcIsLeaf){
+          const kid=srcN&&srcN.children[d.idx];
+          text=kid?`松手把子树 ${nodeLabel(kid)} 迁到索引结点 ${L}（合并）`:`松手迁移该索引键对应的子树`;
+        }else{
+          const st=S.staleKeys.find(s=>s.id===t.id&&s.want===d.v);
+          text=st?`松手把新最大键 ${d.v} 同步到橙色高亮键格（源叶不变）`:`把叶键 ${d.v} 的副本同步到索引键格 ${L}（源叶不变）`;
+        }
+      }else{
+        text=srcIsLeaf?`把数据键 ${d.v} 迁移到叶 ${L}`:`索引键只是副本，不能迁到叶结点`;
+        if(!srcIsLeaf)bad=true;
+      }
+    }
+  }else if(t.type==='canvas'){
+    if(S.mode==='auto'&&d.kind==='palette')text=`松手按算法插入 ${d.v}`;
+    else if(!S.root&&d.kind==='palette')text=`松手新建根结点 [${d.v}]`;
+    else if(d.kind==='node')text='移动整棵子树的位置';
+    else text='请拖到某个结点上';
+  }else if(t.type==='palette'){
+    text=d.kind==='palette'?'放回托盘':'拖回托盘不会改动树';
+  }else text='拖到结点 / 删除区';
+  tip.textContent=text;tip.classList.toggle('bad',bad);
+}
+function beginDrag(kind,data,e){
+  if(S.replay)stopReplay();   /* 演示中直接拖树：先退出快照，回到真实树 */
+  DRAG={kind,...data,sx:e.clientX,sy:e.clientY,moved:false,target:{type:'none'},nodes:null,base:null};
+  e.preventDefault();
+  window.addEventListener('pointermove',onDragMove);
+  window.addEventListener('pointerup',onDragUp,{once:true});
+}
+function beginPan(e){
+  e.preventDefault();
+  panning={cx:e.clientX,cy:e.clientY,px:S.pan.x,py:S.pan.y};
+  $('#stage').classList.add('grabbing');
+  window.addEventListener('pointermove',onPan);
+  window.addEventListener('pointerup',onPanUp,{once:true});
+}
+document.addEventListener('pointerdown',(e)=>{
+  if(e.button!==0)return;
+  const card=e.target.closest('.keycard');
+  if(card){beginDrag('palette',{v:Number(card.dataset.v)},e);return;}
+  const spChip=e.target.closest('.sp-chip');
+  if(spChip&&S.split){
+    if(spChip.dataset.kind==='spUp')beginDrag('spUp',{v:S.split.up},e);
+    else beginDrag('spRight',{keys:S.split.right.slice()},e);
+    return;
+  }
+  const chEl=e.target.closest('.chain');
+  if(chEl&&chEl.closest('#chainG')){
+    beginDrag('chain',{id:Number(chEl.dataset.id)},e);
+    return;
+  }
+  const ptrEl=e.target.closest('.ptr');
+  if(ptrEl&&ptrEl.closest('#edgeG')){
+    beginDrag('ptr',{parent:Number(ptrEl.dataset.parent),idx:Number(ptrEl.dataset.idx)},e);
+    return;
+  }
+  const nodeEl=e.target.closest('.node');
+  if(nodeEl&&nodeEl.closest('#nodeG')){
+    const id=Number(nodeEl.dataset.id);
+    const cell=e.target.closest('.cell');
+    const idx=(cell&&cell.dataset.idx!==undefined)?Number(cell.dataset.idx):-1;
+    const n=findNode(S.root,id);
+    if(!n)return;
+    if(idx>=0&&idx<n.keys.length)beginDrag('key',{id,idx,v:n.keys[idx]},e);
+    else beginDrag('node',{id},e);
+    return;
+  }
+  if(e.target.closest('#stage')){beginPan(e);return;}
+});
+function onDragMove(e){
+  if(!DRAG)return;
+  const dx=e.clientX-DRAG.sx,dy=e.clientY-DRAG.sy;
+  if(!DRAG.moved&&Math.hypot(dx,dy)<5)return;
+  if(!DRAG.moved){
+    DRAG.moved=true;
+    $('#stage').classList.add('grabbing');
+    showGhost(ghostLabel(DRAG));
+    if(DRAG.kind==='node'){
+      DRAG.nodes=subtreeNodes(findNode(S.root,DRAG.id));
+      DRAG.base=DRAG.nodes.map(x=>({x:nx(x),y:ny(x)}));
+    }
+  }
+  moveGhost(e.clientX,e.clientY);
+  if(DRAG.kind==='node'&&DRAG.nodes){
+    const wx=dx/S.scale,wy=dy/S.scale;
+    DRAG.nodes.forEach((x,i)=>{x.fx=DRAG.base[i].x+wx;x.fy=DRAG.base[i].y+wy;});
+    computeLayout(S.root);
+    $('#edgeG').innerHTML=buildEdges(S.root);
+    $('#chainG').innerHTML=buildChains(S.root);
+    DRAG.nodes.forEach(x=>{
+      const g=$('#nodeG').querySelector(`.node[data-id="${x.id}"]`);
+      if(g)g.setAttribute('transform',`translate(${x.fx},${x.fy})`);
+    });
+  }
+  DRAG.target=hitTest(e.clientX,e.clientY);
+  paintDropTarget(DRAG,DRAG.target);
+}
+function onDragUp(e){
+  window.removeEventListener('pointermove',onDragMove);
+  if(!DRAG)return;
+  const d=DRAG;DRAG=null;
+  $('#stage').classList.remove('grabbing');
+  hideGhost();clearDropTargets();
+  if(!d.moved){
+    if(d.kind==='key'||d.kind==='node'){S.selNode=d.id;S.selKey=d.kind==='key'?d.idx:-1;draw();}
+    return;
+  }
+  const t=hitTest(e.clientX,e.clientY);
+  applyDrop(d,t.type==='none'?d.target:t);
+}
+function onPan(e){
+  if(!panning)return;
+  S.pan.x=panning.px+(e.clientX-panning.cx);
+  S.pan.y=panning.py+(e.clientY-panning.cy);
+  $('#viewport').setAttribute('transform',`translate(${S.pan.x},${S.pan.y}) scale(${S.scale})`);
+  $('#levelG').innerHTML=buildLevels(S.root);
+}
+function onPanUp(){window.removeEventListener('pointermove',onPan);panning=null;$('#stage').classList.remove('grabbing');}
+$('#stage').addEventListener('wheel',(e)=>{
+  e.preventDefault();
+  const r=$('#stage').getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top;
+  const old=S.scale;
+  S.scale=Math.max(.3,Math.min(2.2,old*(e.deltaY<0?1.1:.9)));
+  S.pan.x=mx-(mx-S.pan.x)*(S.scale/old);
+  S.pan.y=my-(my-S.pan.y)*(S.scale/old);
+  $('#viewport').setAttribute('transform',`translate(${S.pan.x},${S.pan.y}) scale(${S.scale})`);
+  $('#levelG').innerHTML=buildLevels(S.root);
+},{passive:false});
+
+/* ---------------- 辅助按钮（只管配置，不参与树的编辑） ---------------- */
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.mode);});
+$('#splitSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  S.splitPolicy=b.dataset.split;
+  if(S.splitPolicy!=='manual')S.split=null; else ensureSplitTask();
+  document.querySelectorAll('#splitSeg button').forEach(x=>x.classList.toggle('on',x.dataset.split===S.splitPolicy));
+  refresh();draw();
+  logMsg(`上溢策略：${S.splitPolicy==='manual'?'只报错并开启手动分裂工作台，剩余步骤全部由你拖拽完成':'插入后仅报错、保留上溢状态'}`,'w');
+  if(!S.split){
+    $('#stepBox').innerHTML=S.splitPolicy==='manual'
+      ?'<div class="big">上溢 → 手动分裂（默认）</div>插入超过 m 个键（或索引结点超过 m 棵子树）时，平台只标红报错并打开底部「手动分裂」工作台：<b>① 把左半最大键「复制」进 ↑ 槽</b>（叶与索引结点都只复制、不删除）；② 逐个搬右半键；③（仅根上溢）把 ↑ 键拖到画布预览新根；④ 把新结点挂到父结点；⑤ 用 ↔ 把手接回叶链。<b>没有一步是自动完成的</b>；父结点再上溢就再开一轮，自己一级一级往上分。'
+      :'<div class="big">上溢 → 仅报错</div>插入超限时保留上溢状态，只标红报错，方便练习识别违规；点「恢复合法」可回滚。';
+    renderCode(S.splitPolicy==='manual'?CODE_SPLIT:'',S.splitPolicy==='manual'?'L03':undefined);
+  }
+});
+$('#orderSel').addEventListener('change',e=>changeOrder(Number(e.target.value)));
+$('#chainChk').addEventListener('change',e=>{
+  S.showChain=e.target.checked;
+  draw();
+  logMsg(`叶链显示：${S.showChain?'开':'关'}（只影响画面，不改树）`);
+});
+$('#undoBtn').onclick=undo;
+$('#redoBtn').onclick=redo;
+$('#layoutBtn').onclick=()=>{walkAll(S.root,n=>{n.fx=null;n.fy=null;});draw();fitView();logMsg('恢复自动布局');};
+$('#recoverBtn').onclick=()=>{
+  if(!S.lastValid){showBanner('err','还没有记录到合法的树',[]);return;}
+  pushHist('恢复合法状态');S.root=cloneTree(S.lastValid);S.selNode=null;S.selKey=-1;S.split=null;
+  stopReplay();refresh();draw();logMsg('已恢复到上一次合法的 B+树','s');
+};
+$('#resetBtn').onclick=()=>resetSample(false);
+$('#randBtn').onclick=randomTree;
+$('#newCardInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.value.trim()){addPaletteCards(e.target.value.trim());e.target.value='';}
+});
+$('#rpFirst').onclick=()=>showStep(0);
+$('#rpPrev').onclick=()=>showStep(S.rpCur-1);
+$('#rpNext').onclick=()=>showStep(S.rpCur+1);
+$('#rpLast').onclick=()=>showStep(S.replay.steps.length-1);
+$('#rpPlay').onclick=togglePlay;
+$('#rpExit').onclick=()=>{stopReplay();$('#stepBox').innerHTML='<div class="big">演示结束</div>继续用拖拽插入 / 删除即可。';renderCode(CODE_INSERT);};
+document.addEventListener('keydown',(e)=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowLeft'&&S.replay){e.preventDefault();showStep(S.rpCur-1);}
+  if(e.key==='ArrowRight'&&S.replay){e.preventDefault();showStep(S.rpCur+1);}
+  if(e.key===' '&&S.replay){e.preventDefault();togglePlay();}
+});
+window.addEventListener('resize',()=>{if(S.root)draw();});
+
+/* ---------------- 启动 ---------------- */
+function init(){
+  S.root=sampleTree(S.m);
+  S.palette=defaultPalette();
+  S.lastValid=cloneTree(S.root);
+  renderCode('');
+  $('#stepBox').innerHTML='<div class="big">纯拖拽 · 严蔚敏 B+树</div><b>绿色＝叶结点（存全部数据），灰色＝索引结点（只存「子树最大键」的副本，关键字个数 = 子树个数）</b>，橙色虚线是叶与叶之间的顺序链。把托盘卡片拖进叶结点＝插入数据键；把叶键拖到灰色键格＝同步索引副本；键拖到删除区＝删除；键拖到另一片叶＝迁移。<b>插入上溢只报错、不自动调整</b>：底部「手动分裂」工作台里，① 把<b>左半最大键</b>「复制」进「↑ 上升键」槽（叶与索引结点都只复制、不删除）；② 搬右半键到「→ 新结点」槽；③（仅根上溢）把 ↑ 键拖到画布预览新根；④ 把新结点挂到父结点（父结点索引键自动更新为左半最大键、插入右半最大键）；⑤ 用 <b>↔ 叶链把手</b>把新叶接回链表。每一步都对应右侧伪代码行号。<b>P0/P1 是孩子指针把手</b>：相邻合并 / 删除区摘除 / 结点重挂载 / 互换；删叶键后若索引键过期（R9），把新的最大键从叶拖到那个键格上同步即可。';
+  refresh();
+  draw();
+  requestAnimationFrame(fitView);
+  logMsg(`载入 ${S.m} 阶示例树，规则检查全部通过`,'s');
+}
+init();
+
+/* ---------------- 自检（供无头浏览器探针调用） ---------------- */
+function selfCheck(){
+  const out=[];
+  const chk=(name,cond,extra)=>out.push((cond?'PASS ':'FAIL ')+name+(extra?' :: '+extra:''));
+  const saveM=S.m;
+  const snap={root:S.root,mode:S.mode,pending:S.pendingSep,hist:S.hist.slice(),
+              future:S.future.slice(),log:S.log.slice(),lastValid:S.lastValid,
+              sel:S.selNode,key:S.selKey,banner:S.bannerOpen,
+              split:cloneSplit(S.split),splitPolicy:S.splitPolicy,
+              palette:S.palette.slice(),showChain:S.showChain};
+  S.mode='free';S.split=null;S.pendingSep=null;S.showChain=true;S.splitPolicy='manual';
+
+  [3,4,5,6].forEach(m=>{
+    S.m=m;
+    const per=m===3?2:(m===4?3:(m===5?3:4));
+    /* 示例树：数据全在叶、索引键是「子树最大键」副本、叶链完整 */
+    const t0=sampleTree(m);
+    let v=validate(t0);
+    chk(`m=${m} 示例树合法`,v.issues.length===0,v.issues.slice(0,3).map(x=>`[${x.rule}]${x.msg}`).join('；'));
+    chk(`m=${m} 数据键全在叶层`,dataKeys(t0).length===leafList(t0).length*per,String(dataKeys(t0).length));
+    let idxOK=true;
+    walkAll(t0,n=>{if(!isLeaf(n)){if(n.keys.length!==n.children.length)idxOK=false;n.keys.forEach((k,i)=>{if(k!==maxKeyOf(n.children[i]))idxOK=false;});}});
+    chk(`m=${m} 索引键＝子树最大键且键数=子树数`,idxOK);
+    chk(`m=${m} 叶链体检通过`,chainDiagnose(t0).problems.length===0,chainDiagnose(t0).problems.join('；'));
+
+    /* 自动插入 40 键 */
+    let t=null,ks=[];
+    for(let i=1;i<=40;i++){ks.push(i*2);t=autoInsert(t,i*2,null);}
+    v=validate(t);
+    chk(`m=${m} 插入40键后合法`,v.issues.length===0,v.issues.slice(0,3).map(x=>`[${x.rule}]${x.msg}`).join('；'));
+    chk(`m=${m} 插入后数据键全保留`,dataKeys(t).length===40&&dataKeys(t).slice().sort((a,b)=>a-b).join()===ks.join());
+    chk(`m=${m} 插入后叶链正确`,!v.issues.some(x=>x.rule==='R10'));
+    /* 自动删除 20 键 */
+    for(let i=1;i<=20;i++)t=autoRemove(t,i*2,null).root;
+    v=validate(t);
+    chk(`m=${m} 删除20键后合法`,v.issues.length===0,v.issues.slice(0,3).map(x=>`[${x.rule}]${x.msg}`).join('；'));
+    chk(`m=${m} 剩余数据键=20`,dataKeys(t).length===20,String(dataKeys(t).length));
+    chk(`m=${m} 删除后索引键同步`,!v.issues.some(x=>x.rule==='R9'));
+    /* 全部删空 */
+    let t2=null;for(let i=1;i<=25;i++)t2=autoInsert(t2,i*3,null);
+    for(let i=25;i>=1;i--)t2=autoRemove(t2,i*3,null).root;
+    chk(`m=${m} 全部删空`,t2===null||dataKeys(t2).length===0);
+    chk(`m=${m} 空树合法`,validate(t2).issues.length===0);
+
+    /* 违规检测：10 条规则 */
+    const bad=sampleTree(m);
+    leafList(bad)[0].keys.push(9999);
+    chk(`m=${m} 区间违规可检出(R6)`,validate(bad).issues.some(x=>x.rule==='R6'));
+    const bad2=sampleTree(m);
+    leafList(bad2)[0].keys.push(200,201,202,203,204,205,206,207);
+    chk(`m=${m} 上溢可检出(R1)`,validate(bad2).issues.some(x=>x.rule==='R1'));
+    const bad3=sampleTree(m);
+    bad3.keys[0]=777;
+    chk(`m=${m} 索引键过期可检出(R9)`,validate(bad3).issues.some(x=>x.rule==='R9'));
+    const bad4=sampleTree(m);
+    leafList(bad4)[0].keys.push(leafList(bad4)[1].keys[0]);
+    chk(`m=${m} 叶键重复可检出(R5)`,validate(bad4).issues.some(x=>x.rule==='R5'));
+    const bad5=sampleTree(m);
+    leafList(bad5)[0].nextId=null;
+    chk(`m=${m} 叶链断裂可检出(R10)`,validate(bad5).issues.some(x=>x.rule==='R10'));
+    const bad6=sampleTree(m);
+    leafList(bad6)[0].children=[leafList(bad6)[1]];
+    chk(`m=${m} 叶子不同层可检出`,validate(bad6).issues.some(x=>x.rule==='R8'||x.rule==='R7'));
+
+    /* 自动修复上溢：叶分裂（左半最大键副本上升） */
+    const mx=maxKeys();
+    const mkLeaf=i=>{const a=[];for(let j=1;j<=mx;j++)a.push(i*100+j);return newNode(a,[]);};
+    const t1=newNode([mkLeaf(0).keys[mx-1],mkLeaf(1).keys[mx-1]],[mkLeaf(0),mkLeaf(1)]);rebuildChain(t1);
+    const L1=t1.children[0];L1.keys.push(mx+1);
+    const dataBefore=dataKeys(t1).length,st1=[];
+    const r1=repairOverflow(t1,L1.id,st1);
+    const vv1=validate(r1);
+    chk(`m=${m} 上溢分裂后合法`,vv1.issues.length===0,vv1.issues.slice(0,3).map(x=>`[${x.rule}]${x.msg}`).join('；'));
+    chk(`m=${m} 分裂后数据键一个不少`,dataKeys(r1).length===dataBefore,String(dataKeys(r1).length));
+    chk(`m=${m} 分裂父结点键数与子树数都+1`,r1.keys.length===3&&r1.children.length===3,nodeLabel(r1));
+    chk(`m=${m} 上升索引键是副本`,dataKeys(r1).includes(r1.keys[0]),String(r1.keys[0]));
+    chk(`m=${m} 分裂生成分步演示`,st1.length>=7, String(st1.length)+' 步');
+    /* 级联分裂到新根 */
+    const seps=[];for(let i=0;i<mx;i++)seps.push(mkLeaf(i).keys[mx-1]);
+    const kids=[];for(let i=0;i<mx;i++)kids.push(mkLeaf(i));
+    const casc=newNode(seps,kids);rebuildChain(casc);
+    const L2=casc.children[0];L2.keys.push(mx+1);
+    const dataBefore2=dataKeys(casc).length,st2=[];
+    const r2=repairOverflow(casc,L2.id,st2);
+    const vv2=validate(r2);
+    chk(`m=${m} 级联分裂到新根合法`,vv2.issues.length===0,vv2.issues.slice(0,3).map(x=>`[${x.rule}]${x.msg}`).join('；'));
+    chk(`m=${m} 级联分裂长出新根`,r2.keys.length===2&&r2.children.length===2,nodeLabel(r2));
+    chk(`m=${m} 级联分裂保留全部数据键`,dataKeys(r2).length===dataBefore2,String(dataKeys(r2).length));
+    chk(`m=${m} 级联分裂含新根步骤L07`,st2.some(s=>s.line==='L07'));
+
+    /* 手动分裂工作台：叶分裂「左半最大键副本上升」全流程 + 自己接回叶链 */
+    S.root=sampleTree(m);S.pendingSep=null;S.split=null;
+    const leaf=leafList(S.root)[0];
+    while(leaf.keys.length<maxKeys())leaf.keys.push(leaf.keys[leaf.keys.length-1]+1);
+    refreshIndex(S.root);
+    chk(`m=${m} 练习前树合法`,validate(S.root).issues.length===0,validate(S.root).issues.map(x=>x.rule).join(','));
+    const newV=leaf.keys[0]-1;   /* 插到叶首（≤ 叶最大键），只触发上溢、不越出区间，避免 R6 干扰 */
+    freeInsertAt(leaf.id,newV);
+    chk(`m=${m} 插入上溢只开工作台不改树`,!!S.split&&S.split.leaf===true&&leaf.keys.length===maxKeys()+1);
+    if(S.split){
+      const sp=S.split,n=findNode(S.root,sp.nodeId);
+      const sep=sp.origKeys[sp.at-1],rightHalf=sp.origKeys.slice(sp.at);
+      const oldNext=sp.oldNext,pId=sp.pId;
+      splitTakeUp(n.id,n.keys.indexOf(sep));
+      chk(`m=${m} ①叶分裂只复制不删键`,n.keys.includes(sep));
+      rightHalf.forEach(k=>splitTakeRight(n.id,n.keys.indexOf(k)));
+      chk(`m=${m} ②右半键已搬进新结点`,S.split.right.join()===rightHalf.join(),String(S.split.right.join('|')));
+      const p=findNode(S.root,pId);
+      splitMount({type:'node',id:p.id});
+      chk(`m=${m} ④新结点挂载完成`,S.split===null&&p.children.length===p.keys.length,nodeLabel(p));
+      chk(`m=${m} ④后只剩叶链违规`,validate(S.root).issues.some(x=>x.rule==='R10')&&!validate(S.root).issues.some(x=>x.rule==='R1'),validate(S.root).issues.map(x=>x.rule).join(','));
+      const newLeaf=leafList(S.root).find(x=>x.keys[0]===rightHalf[0]);
+      chk(`m=${m} 新叶第一个键是右半首键`,!!newLeaf);
+      if(newLeaf){
+        reLinkChain(n.id,newLeaf.id);
+        reLinkChain(newLeaf.id,oldNext);
+        const vEnd=validate(S.root);
+        chk(`m=${m} ⑤接回叶链后整棵树合法`,vEnd.issues.length===0,vEnd.issues.map(x=>`[${x.rule}]${x.msg}`).join('；'));
+        chk(`m=${m} 分裂后上升键仍是叶层副本`,dataKeys(S.root).includes(sep));
+      }
+    }
+    /* 索引结点分裂：① 也是复制（严蔚敏：分裂不删任何键） */
+    S.root=sampleTree(m);S.pendingSep=null;S.split=null;
+    const ir=S.root,beforeK=ir.keys.slice();
+    startSplit(ir);
+    chk(`m=${m} 索引分裂任务标记为非叶`,S.split.leaf===false);
+    splitTakeUp(ir.id,0);
+    chk(`m=${m} 索引结点①复制不删键`,ir.keys.length===beforeK.length&&ir.keys.includes(beforeK[0]));
+    splitCancel();
+    chk(`m=${m} 取消索引分裂恢复原样`,ir.keys.length===beforeK.length&&ir.keys.join()===beforeK.join());
+
+    /* 删叶最大键 → R9 → 用叶键副本同步索引键 */
+    S.root=sampleTree(m);S.pendingSep=null;S.split=null;
+    const targetLeaf=leafList(S.root)[1];
+    const largest=targetLeaf.keys[targetLeaf.keys.length-1];
+    const par=findParent(S.root,targetLeaf.id);
+    freeDeleteKey(targetLeaf.id,targetLeaf.keys.length-1);
+    chk(`m=${m} 删叶最大键报R9`,validate(S.root).issues.some(x=>x.rule==='R9'),validate(S.root).issues.map(x=>x.rule).join(','));
+    if(par.p){
+      const newMax=targetLeaf.keys[targetLeaf.keys.length-1];
+      syncIndex({id:targetLeaf.id,idx:targetLeaf.keys.length-1,v:newMax},{type:'node',id:par.p.id,idx:par.idx});
+      chk(`m=${m} 同步索引键后父结点键更新`,par.p.keys[par.idx]===newMax,nodeLabel(par.p));
+    }
+    /* 数据键不能插进索引结点 */
+    S.root=sampleTree(m);S.pendingSep=null;S.split=null;
+    const dBefore=dataKeys(S.root).length;
+    freeInsertAt(S.root.id,999);
+    chk(`m=${m} 插索引结点被拒绝且树不变`,dataKeys(S.root).length===dBefore&&S.split===null);
+
+    /* 叶链手势：断开 / 重接 / 交换 / 撤销 */
+    S.root=sampleTree(m);S.split=null;
+    const L=leafList(S.root);
+    cutChain(L[0].id);
+    chk(`m=${m} 断开叶链报R10`,validate(S.root).issues.some(x=>x.rule==='R10'));
+    reLinkChain(L[0].id,L[1].id);
+    chk(`m=${m} 重接叶链恢复合法`,validate(S.root).issues.length===0,validate(S.root).issues.map(x=>x.rule).join(','));
+    swapChains(L[0].id,L[1].id);
+    chk(`m=${m} 交换两条链会违规`,validate(S.root).issues.some(x=>x.rule==='R10'));
+    undo();
+    chk(`m=${m} 撤销恢复叶链`,validate(S.root).issues.length===0,validate(S.root).issues.map(x=>x.rule).join(','));
+
+    /* 指针操作回归：一次手势只改指针 */
+    S.root=sampleTree(m);S.pendingSep=null;S.split=null;
+    const q=S.root,qKeys=q.keys.slice(),qKids=q.children.length;
+    deletePointer(q.id,0);
+    chk(`m=${m} 删指针父键不变`,JSON.stringify(q.keys)===JSON.stringify(qKeys)&&q.children.length===qKids-1);
+    chk(`m=${m} 删指针报R7`,validate(S.root).issues.some(x=>x.rule==='R7'));
+    S.root=sampleTree(m);S.pendingSep=null;
+    const w=S.root;
+    freeDeleteKey(w.id,0);
+    chk(`m=${m} 删索引键产生多余指针`,validate(S.root).issues.some(x=>x.rule==='R7')&&!!S.pendingSep);
+    mergePointers(w.id,0,1);
+    chk(`m=${m} 合并指针后结构匹配`,w.children.length===w.keys.length,nodeLabel(w));
+    chk(`m=${m} 副本不下放为数据`,!validate(S.root).issues.some(x=>x.rule==='R9'),
+      validate(S.root).issues.map(x=>x.rule).join(','));
+    /* 空根提升为新根（层数 -1） */
+    S.root=sampleTree(m);S.pendingSep=null;S.split=null;
+    const rt=S.root,child=rt.children[0];
+    rt.keys=[];rt.children=[child];
+    const bKeys=dataKeys(S.root).slice(),bNodes=nodeCount(S.root);
+    chk(`m=${m} 空根状态可识别`,emptyRootChild(S.root)===child);
+    freeDeleteSubtree(rt.id);
+    chk(`m=${m} 空根提升后层数-1`,S.root===child&&nodeCount(S.root)===bNodes-1);
+    chk(`m=${m} 空根提升后数据键不变`,JSON.stringify(dataKeys(S.root))===JSON.stringify(bKeys));
+
+    /* 索引键 → 索引结点：迁移子树（合并原语，用于下溢修复） */
+    S.root=null;S.pendingSep=null;S.split=null;
+    const mkLeaf2=i=>{const a=[];for(let j=1;j<=3;j++)a.push(i*100+j);return newNode(a,[]);};
+    const nL1=mkLeaf2(0),nL2=mkLeaf2(1),nL3=mkLeaf2(2),nL4=mkLeaf2(3),nL5=mkLeaf2(4);
+    const nIdxL=newNode([nL1.keys[2],nL2.keys[2]],[nL1,nL2]);
+    const nIdxR=newNode([nL3.keys[2],nL4.keys[2],nL5.keys[2]],[nL3,nL4,nL5]);
+    S.root=newNode([nL2.keys[2],nL5.keys[2]],[nIdxL,nIdxR]);
+    moveKey({id:nIdxL.id,idx:0,v:nIdxL.keys[0]},{type:'node',id:nIdxR.id});
+    chk(`m=${m} 索引键→索引结点迁移子树`,nIdxL.children.length===1&&nIdxR.children.length===4&&nIdxR.keys.length===4,nodeLabel(nIdxR));
+    chk(`m=${m} 迁移后目标键数=子树数`,nIdxR.keys.length===nIdxR.children.length);
+    moveKey({id:nIdxL.id,idx:0,v:nIdxL.keys[0]},{type:'node',id:nIdxR.id});
+    chk(`m=${m} 源索引搬空后自动摘除`,findNode(S.root,nIdxL.id)===null&&nIdxR.children.length===5,nodeLabel(nIdxR));
+    chk(`m=${m} 合并后根只剩1子树(提示减层)`,S.root.children.length===1,nodeLabel(S.root));
+  });
+
+  Object.assign(S,{root:snap.root,mode:snap.mode,pendingSep:snap.pending,hist:snap.hist,
+    future:snap.future,log:snap.log,lastValid:snap.lastValid,
+    selNode:snap.sel,selKey:snap.key,bannerOpen:snap.banner,
+    split:snap.split,splitPolicy:snap.splitPolicy,
+    palette:snap.palette,showChain:snap.showChain});
+  S.m=saveM;
+  refresh();draw();
+  return out;
+}
+window.__selfCheck=selfCheck;
+window.__api={S,validate,autoInsert,autoRemove,collectKeys,dataKeys,leafList,maxKeyOf,minKeyOf,nodeCount,setMode,
+  refreshIndex,rebuildChain,chainDiagnose,buildSample,sampleTree,cloneTree,
+  refresh,draw,fitView,parseKeys,applyDrop,hitTest,findNode,findParent,
+  resetSample,randomTree,changeOrder,undo,redo,showStep,stopReplay,
+  repairOverflow,beginSplitIfOverflow,CODE_INSERT,CODE_DELETE,CODE_SPLIT,RULE_DEFS,
+  nodeLabel,maxKeys,minKeys,minChild,newNode,isLeaf,
+  startSplit,splitTakeUp,splitTakeRight,splitPlaceUp,splitMount,splitCancel,ensureSplitTask,
+  freeInsertAt,freeDeleteKey,freeDeleteSubtree,moveKey,moveSubtree,syncIndex,clearTree,
+  cutChain,reLinkChain,swapChains,chainNode,chainHint,
+  autoInsertKey,autoDeleteKey,renderPalette,addPaletteCards,
+  ptrTarget,mergePointers,swapPointers,remountPointer,deletePointer,pointerAction,
+  structStatus,pointerHint,liftRootIfEmpty,emptyRootChild,buildChains,buildNodes,buildEdges};
+
+</script>
+</body>
+</html>

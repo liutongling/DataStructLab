@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PreSequence 动画演示 · 栈 + rNode</title>
+<style>
+  :root{
+    --bg:#eef2f8;
+    --card:#ffffff;
+    --ink:#0f172a;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --blue:#2563eb;
+    --blue-soft:#eff6ff;
+    --orange:#f59e0b;
+    --orange-soft:#fffbeb;
+    --green:#10b981;
+    --green-soft:#ecfdf5;
+    --red:#ef4444;
+    --code-bg:#0b1220;
+    --mono:"Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1100px 520px at 8% -8%, #dbeafe 0%, transparent 60%),
+      radial-gradient(900px 480px at 108% -4%, #fef3c7 0%, transparent 52%),
+      var(--bg);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit;}
+  .page{max-width:1220px;margin:0 auto;padding:22px 22px 92px;}
+
+  header h1{margin:0 0 7px;font-size:25px;letter-spacing:-.01em;}
+  header h1 .pill{
+    display:inline-block;vertical-align:3px;margin-left:8px;padding:3px 9px;
+    font-size:11px;font-weight:800;letter-spacing:.06em;color:#1d4ed8;
+    background:#dbeafe;border:1px solid #bfdbfe;border-radius:999px;
+  }
+  .sub{margin:0;max-width:1000px;color:var(--muted);font-size:13.5px;line-height:1.8;}
+  .sub b{color:#334155;}
+  .sub code{font-family:var(--mono);font-size:12px;color:#1d4ed8;background:#e8eefb;padding:1px 5px;border-radius:5px;}
+
+  .toolbar{
+    display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+    margin-top:15px;padding:10px 12px;
+    background:rgba(255,255,255,.82);border:1px solid var(--line);border-radius:14px;
+    backdrop-filter:blur(8px);
+  }
+  .toolbar>label{font-size:12px;font-weight:800;color:#64748b;letter-spacing:.05em;}
+  #input{
+    flex:0 1 300px;min-width:190px;padding:9px 12px;border-radius:9px;
+    border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;outline:none;
+    font-family:var(--mono);font-size:15px;letter-spacing:2px;
+  }
+  #input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.14);}
+  button{
+    font-size:13px;font-weight:700;color:#334155;background:#fff;
+    border:1.5px solid #d7e0ec;border-radius:9px;padding:8px 12px;cursor:pointer;
+    transition:background .15s,border-color .15s,transform .1s,box-shadow .15s;
+  }
+  button:hover{border-color:#94a3b8;background:#f8fafc;}
+  button:active{transform:translateY(1px);}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;}
+  button.primary:hover{background:#1d4ed8;}
+  button:disabled{opacity:.38;cursor:not-allowed;transform:none;}
+  .presets{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto;}
+  .presets>span{font-size:11px;color:#94a3b8;}
+  .preset{padding:5px 9px;font-family:var(--mono);font-size:11.5px;letter-spacing:1px;color:#475569;background:#f8fafc;}
+
+  .error{
+    margin-top:10px;padding:10px 14px;border-radius:10px;
+    background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;
+  }
+  [hidden]{display:none !important;}
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 8px 28px rgba(15,23,42,.06);overflow:hidden;
+  }
+  .card-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:11px 15px;border-bottom:1px solid var(--line);
+    font-size:11px;font-weight:800;letter-spacing:.09em;color:#8fa0b6;
+  }
+
+  .seq-card{margin-top:13px;padding:11px 15px 9px;}
+  .seq-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+  .seq-title{font-size:10.5px;font-weight:800;letter-spacing:.09em;color:#94a3b8;}
+  #sequence{
+    display:flex;gap:7px;flex-wrap:wrap;justify-content:center;align-items:flex-end;
+    min-height:64px;padding-top:13px;
+  }
+  .char-cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;}
+  .char{
+    width:36px;height:40px;display:grid;place-items:center;border-radius:9px;
+    background:#fff;border:1.5px solid #dbe3ee;color:#334155;
+    font-family:var(--mono);font-size:17px;font-weight:800;
+    transition:all .2s ease;
+  }
+  .char-cell.done .char{opacity:.35;filter:grayscale(.45);}
+  .char-cell.current .char{
+    background:var(--blue);border-color:var(--blue);color:#fff;
+    transform:translateY(-2px);box-shadow:0 8px 18px rgba(37,99,235,.28);
+  }
+  .char-cell.is-null .char{color:#b45309;background:#fffbeb;border-color:#fde68a;}
+  .char-cell.current.is-null .char{color:#fff;background:var(--orange);border-color:var(--orange);}
+  .char-idx{font-family:var(--mono);font-size:9.5px;color:#b0bccd;}
+  .caret{position:absolute;top:-12px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--blue);}
+
+  .layout{
+    display:grid;grid-template-columns:minmax(0,1.42fr) minmax(330px,.88fr);
+    gap:14px;margin-top:14px;align-items:stretch;
+  }
+  .left-col,.right-col{display:flex;flex-direction:column;gap:14px;min-width:0;}
+
+  .tree-card{display:flex;flex-direction:column;flex:1;}
+  #tree{
+    display:block;width:100%;height:auto;min-height:398px;flex:1;
+    background-color:#fbfdff;
+    background-image:radial-gradient(#e2e8f0 1px, transparent 1px);
+    background-size:17px 17px;
+  }
+
+  .state-body{padding:13px 15px 15px;display:flex;flex-direction:column;gap:13px;}
+  .readout{
+    display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;
+    background:#f8fafc;border:1px dashed #dbe3ee;
+    font-family:var(--mono);font-size:12px;color:#64748b;
+  }
+  .readout b{color:#0f172a;font-size:14px;min-width:20px;text-align:center;}
+  .readout .sep{color:#cbd5e1;}
+  .state-label{font-size:10.5px;font-weight:800;letter-spacing:.07em;color:#94a3b8;margin-bottom:6px;}
+  .rnode-row{display:flex;align-items:center;gap:10px;min-height:40px;}
+  .rnode-chip{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:46px;height:38px;padding:0 13px;border-radius:10px;
+    border:2px solid var(--orange);background:var(--orange-soft);color:#b45309;
+    font-family:var(--mono);font-size:17px;font-weight:800;
+  }
+  .rnode-chip.none{
+    border:1.5px dashed #cbd5e1;background:#f8fafc;color:#94a3b8;
+    font-size:14px;font-weight:600;
+  }
+  .rnode-chip.pop{animation:chipPop .4s cubic-bezier(.34,1.56,.64,1);}
+  @keyframes chipPop{0%{transform:scale(.7);opacity:.2;}100%{transform:scale(1);opacity:1;}}
+  .hint{font-size:11.5px;color:#94a3b8;line-height:1.5;}
+
+  #stack{
+    display:flex;flex-direction:column-reverse;gap:5px;min-height:128px;padding:8px;
+    border-radius:11px;background:#f8fafc;border:1px dashed #dbe3ee;
+  }
+  #stack .empty{margin:auto;color:#b0bccd;font-size:12px;}
+  .stack-item{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:6px 9px;border-radius:8px;border:1.5px solid #dbe3ee;background:#fff;
+    font-family:var(--mono);
+  }
+  .stack-item .idx{font-size:9.5px;color:#a8b5c6;}
+  .stack-item .val{font-size:15px;font-weight:800;color:#475569;}
+  .stack-item.top{border-color:var(--blue);background:var(--blue-soft);box-shadow:0 2px 10px rgba(37,99,235,.13);}
+  .stack-item.top .val{color:var(--blue);}
+  .stack-item.push{animation:stackIn .3s ease;}
+  @keyframes stackIn{from{transform:translateY(6px);opacity:0;}to{transform:none;opacity:1;}}
+
+  .narration-body{padding:13px 15px 15px;}
+  #narration{margin:0;min-height:74px;font-size:14.5px;line-height:1.8;color:#334155;}
+  .badge{
+    padding:3px 8px;border-radius:999px;border:1px solid #bfdbfe;
+    background:var(--blue-soft);color:var(--blue);
+    font-size:10px;font-weight:800;letter-spacing:.04em;
+  }
+
+  .legend-body{padding:12px 15px 14px;display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:#64748b;}
+  .legend-item{display:flex;align-items:center;gap:8px;line-height:1.45;}
+  .dot{width:14px;height:14px;border-radius:50%;border:2.5px solid;flex:none;}
+  .dot.blue{border-color:var(--blue);background:var(--blue-soft);}
+  .dot.orange{border-color:var(--orange);background:var(--orange-soft);}
+  .dot.green{border-color:var(--green);background:var(--green-soft);}
+  .dot.dash{border:1.8px dashed #94a3b8;background:#fff;}
+
+  .callout{
+    display:flex;gap:11px;align-items:flex-start;
+    margin-top:14px;padding:12px 15px;border-radius:13px;
+    background:linear-gradient(180deg,#f0f7ff,#eaf3ff);
+    border:1px solid #cfe3ff;color:#33507a;font-size:13px;line-height:1.75;
+  }
+  .callout .mark{
+    flex:none;width:22px;height:22px;border-radius:50%;
+    display:grid;place-items:center;background:var(--blue);color:#fff;
+    font-size:12px;font-weight:800;margin-top:1px;
+  }
+  .callout b{color:#1e40af;}
+  .callout code{font-family:var(--mono);font-size:12px;background:#dbeafe;color:#1d4ed8;padding:1px 5px;border-radius:5px;}
+
+  .code-card{margin-top:14px;background:var(--code-bg);border-color:#1e293b;box-shadow:0 10px 30px rgba(2,6,23,.18);}
+  .code-card .card-head{color:#7d8ca3;border-bottom-color:#1e293b;}
+  #code{padding:8px 0 12px;font-family:var(--mono);font-size:12px;line-height:1.62;color:#cbd5e1;overflow-x:auto;}
+  .code-line{
+    display:flex;gap:12px;padding:1px 16px 1px 0;border-left:3px solid transparent;
+    white-space:pre;min-width:max-content;
+  }
+  .code-line .ln{width:30px;flex:none;text-align:right;color:#3f4c61;user-select:none;}
+  .code-line .src{white-space:pre;}
+  .code-line.exec{background:rgba(59,130,246,.10);border-left-color:#2563eb;}
+  .code-line.exec .ln{color:#7ea6e8;}
+  .code-line.focus{background:rgba(59,130,246,.23);border-left-color:#60a5fa;}
+  .code-line.focus .ln{color:#bfdbfe;}
+
+  .playback{
+    position:sticky;bottom:14px;z-index:20;
+    display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+    margin-top:16px;padding:9px 11px;border-radius:14px;
+    background:rgba(255,255,255,.9);border:1px solid var(--line);
+    box-shadow:0 12px 32px rgba(15,23,42,.14);
+    backdrop-filter:blur(12px);
+  }
+  .icon-btn{width:38px;padding:8px 0 !important;}
+  .progress{flex:1 1 160px;height:6px;min-width:110px;border-radius:999px;background:#e6edf5;overflow:hidden;}
+  #bar{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#60a5fa,#2563eb);transition:width .25s ease;}
+  #counter{min-width:58px;text-align:right;font-family:var(--mono);font-size:11.5px;color:#64748b;}
+  .speed{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#94a3b8;}
+  .speed select{font-family:inherit;font-size:11.5px;padding:4px 5px;border:1px solid #dbe3ee;border-radius:7px;background:#fff;color:#475569;}
+
+  /* SVG 树 */
+  .edge{stroke:#94a3b8;stroke-width:2;}
+  .edge.new{stroke:var(--green);stroke-width:3;animation:edgeIn .45s ease;}
+  @keyframes edgeIn{from{opacity:0;}to{opacity:1;}}
+  .node circle{fill:#fff;stroke:#cbd5e1;stroke-width:2;transition:stroke .2s,fill .2s;}
+  .node text.label{font-family:var(--mono);font-size:15px;font-weight:800;fill:#334155;text-anchor:middle;dominant-baseline:central;}
+  .node.in-stack circle{stroke:var(--blue);stroke-width:3;fill:var(--blue-soft);}
+  .node.rnode circle{stroke:var(--orange);stroke-width:3;fill:var(--orange-soft);}
+  .node.current circle{stroke:var(--green);stroke-width:3.5;fill:var(--green-soft);filter:drop-shadow(0 0 6px rgba(16,185,129,.55));}
+  .node .inner{transform-box:fill-box;transform-origin:center;}
+  .node.new .inner{animation:nodePop .38s cubic-bezier(.34,1.56,.64,1);}
+  @keyframes nodePop{0%{transform:scale(.35);opacity:0;}100%{transform:scale(1);opacity:1;}}
+  .rnode-badge rect{fill:var(--orange);}
+  .rnode-badge text{font-family:var(--mono);font-size:9px;font-weight:800;fill:#fff;text-anchor:middle;dominant-baseline:central;letter-spacing:.03em;}
+  .null-slot line{stroke:#cbd5e1;stroke-width:1.6;stroke-dasharray:4 4;}
+  .null-slot circle{fill:#fff;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:3 3;}
+  .null-slot text{font-family:var(--mono);font-size:15px;font-weight:700;fill:#64748b;text-anchor:middle;dominant-baseline:central;}
+
+  body.static *,body.static *::before,body.static *::after{animation:none !important;transition:none !important;}
+
+  @media (max-width:960px){
+    .layout{grid-template-columns:1fr;}
+    #tree{height:330px;}
+    .presets{margin-left:0;}
+    .page{padding:16px 12px 84px;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>PreSequence 动画演示 <span class="pill">栈 + rNode</span></h1>
+    <p class="sub">
+      按你给的代码思路：<b>st</b> 保存「左孩子已定、右孩子待填」的祖先链；<b>rNode</b> 是刚弹栈、等着接右孩子的节点。
+      读非 <code>*</code> 就补节点并压栈；读 <code>*</code> 就置空并弹一层。
+    </p>
+  </header>
+
+  <section class="toolbar">
+    <label for="input">输入</label>
+    <input id="input" spellcheck="false" autocomplete="off" value="ABD**E**C**">
+    <button id="apply" class="primary">生成动画</button>
+    <div class="presets" id="presets">
+      <span>示例</span>
+      <button class="preset" data-s="ABD**E**C**">ABD**E**C**</button>
+      <button class="preset" data-s="AB**C**">AB**C**</button>
+      <button class="preset" data-s="ABC****">ABC****</button>
+      <button class="preset" data-s="A*B*C**">A*B*C**</button>
+    </div>
+  </section>
+  <div id="error" class="error" hidden></div>
+
+  <section class="card seq-card">
+    <div class="seq-head">
+      <span class="seq-title">输入序列 · 当前扫描位置</span>
+      <span class="seq-title">下标 = 字符位置，▲ = 当前 i</span>
+    </div>
+    <div id="sequence"></div>
+  </section>
+
+  <main class="layout">
+    <div class="left-col">
+      <section class="card tree-card">
+        <div class="card-head"><span>正在构建的树</span><span id="phase">初始化</span></div>
+        <svg id="tree" role="img" aria-label="二叉树构建过程"></svg>
+      </section>
+    </div>
+
+    <div class="right-col">
+      <section class="card">
+        <div class="card-head"><span>状态</span><span>st / rNode</span></div>
+        <div class="state-body">
+          <div class="readout" id="readout"></div>
+          <div>
+            <div class="state-label">rNode · 下一个右孩子挂给它</div>
+            <div class="rnode-row" id="rnode"></div>
+          </div>
+          <div>
+            <div class="state-label">st · 栈底 → 栈顶</div>
+            <div id="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span>本步动作</span><span class="badge" id="step-badge">初始化</span></div>
+        <div class="narration-body"><p id="narration"></p></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span>图例</span><span>颜色含义</span></div>
+        <div class="legend-body">
+          <div class="legend-item"><span class="dot blue"></span>在 st 中：左孩子已定，等待右孩子</div>
+          <div class="legend-item"><span class="dot orange"></span>rNode：下一个右孩子挂给它</div>
+          <div class="legend-item"><span class="dot green"></span>本步新挂上的节点</div>
+          <div class="legend-item"><span class="dot dash"></span>本步置空的指针（×）</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="callout">
+    <span class="mark">i</span>
+    <div>
+      看代码时盯住两行：<b>第 11 行</b> <code>rNode.right = node</code> 负责补右孩子；<b>第 19 行</b> <code>rNode = st.pop()</code> 在弹栈后把节点记成新的 rNode。
+      其余动作不是挂左孩子，就是入栈。
+    </div>
+  </div>
+
+  <section class="card code-card">
+    <div class="card-head"><span>对应代码</span><span>高亮 = 本步执行</span></div>
+    <div id="code"></div>
+  </section>
+
+  <footer class="playback">
+    <button id="reset" class="icon-btn" title="回到第一步" aria-label="回到第一步">⏮</button>
+    <button id="prev">◀ 上一步</button>
+    <button id="play" class="primary">▶ 播放</button>
+    <button id="next">下一步 ▶</button>
+    <div class="progress"><div id="bar"></div></div>
+    <span id="counter">1 / 1</span>
+    <label class="speed">速度
+      <select id="speed">
+        <option value="1800">0.6×</option>
+        <option value="1100" selected>1×</option>
+        <option value="700">1.6×</option>
+        <option value="420">2.5×</option>
+      </select>
+    </label>
+  </footer>
+</div>
+
+<noscript>这个页面需要 JavaScript 才能播放动画。</noscript>
+
+<script>
+(function(){
+  "use strict";
+
+  var CODE_LINES = [
+    'def PreSequence(lastSequence: str) -> TreeNode:',
+    '    i = 0',
+    '    n = len(lastSequence)',
+    '    st = [TreeNode(lastSequence[i])]',
+    '    root = st[0]',
+    '    i += 1',
+    '    rNode = None',
+    '    while i < n:',
+    '        node = None if lastSequence[i] == "*" else TreeNode(lastSequence[i])',
+    '        if rNode is not None:',
+    '            rNode.right = node',
+    '            rNode = None',
+    '        elif len(st) > 0:',
+    '            prenode = st[-1]',
+    '            prenode.left = node',
+    '        if node is not None:',
+    '            st.append(node)',
+    '        elif len(st) > 0:',
+    '            rNode = st.pop()',
+    '        i += 1',
+    '    return root'
+  ];
+
+  // 0-based 行号
+  var LINE = {
+    while: 7, node: 8, ifR: 9, right: 10, clearR: 11,
+    elif: 12, pre: 13, left: 14, ifNode: 15, push: 16,
+    elifPop: 17, pop: 18, inc: 19, ret: 20
+  };
+
+  var $ = function(sel){ return document.querySelector(sel); };
+
+  var state = {
+    input: "", chars: [], nodes: [], steps: [], idx: 0,
+    layout: null, timer: null, playing: false, delay: 1100
+  };
+  var autoTimer = null;
+
+  function cancelAutoPlay(){
+    if (autoTimer !== null){ clearTimeout(autoTimer); autoTimer = null; }
+  }
+
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  function serializeTree(nodes){
+    var out = [], stack = [0];
+    while (stack.length){
+      var id = stack.pop();
+      if (id === null || id === undefined){ out.push("*"); continue; }
+      out.push(nodes[id].label);
+      stack.push(nodes[id].right);
+      stack.push(nodes[id].left);
+    }
+    return out.join("");
+  }
+
+  // 完全按原代码逐行模拟，记录每一步的状态
+  function buildSteps(input){
+    var chars = Array.from(input);
+    var n = chars.length;
+    if (!n) return { error: "输入为空。" };
+    if (chars[0] === "*") return { error: "首字符是 *：原代码会把它当成根节点，空树无法表示。" };
+
+    var nodes = [{ id: 0, label: chars[0], left: null, right: null }];
+    var steps = [];
+    var stack = [0];
+    var rNode = null;
+    var edges = [];
+    var revealed = [0];
+
+    steps.push({
+      kind: "init", i: 1, ch: chars.length > 1 ? chars[1] : null,
+      stack: stack.slice(), rNode: null,
+      revealed: revealed.slice(), edges: [],
+      current: 0, pushed: 0, popped: null, newEdge: null, nullSlot: null,
+      action: "初始化：第一个字符 " + chars[0] + " 作为根节点，压入 st；i = 1，rNode = None。",
+      lines: [1, 2, 3, 4, 5, 6], focus: [3]
+    });
+
+    for (var i = 1; i < n; i++){
+      var ch = chars[i];
+      var isNull = ch === "*";
+      var nodeId = null;
+
+      if (!isNull){
+        nodeId = nodes.length;
+        nodes.push({ id: nodeId, label: ch, left: null, right: null });
+        revealed.push(nodeId);
+      }
+
+      if (rNode === null && stack.length === 0){
+        return { error: "非法序列：第 " + i + " 个字符 " + JSON.stringify(ch) + " 之前，栈已经空了。" };
+      }
+
+      var action, lines = [LINE.while, LINE.node], focus = [];
+      var newEdge = null, nullSlot = null, pushed = null, popped = null;
+
+      if (rNode !== null){
+        var rLabel = nodes[rNode].label;
+        nodes[rNode].right = nodeId;
+        lines.push(LINE.ifR, LINE.right, LINE.clearR);
+
+        if (isNull){
+          nullSlot = { parent: rNode, side: "right" };
+          focus.push(LINE.right);
+          action = "读入 *：rNode = " + rLabel + " 不为空 → 把 " + rLabel + ".right 置空；然后弹栈。";
+        } else {
+          newEdge = { parent: rNode, side: "right", child: nodeId };
+          focus.push(LINE.right);
+          action = "读入 " + ch + "：rNode = " + rLabel + " 不为空 → 把 " + ch + " 挂成 " + rLabel + " 的右孩子。";
+        }
+        rNode = null;
+
+        if (isNull){
+          lines.push(LINE.ifNode, LINE.elifPop);
+          if (stack.length){
+            popped = stack.pop();
+            rNode = popped;
+            lines.push(LINE.pop);
+            focus.push(LINE.pop);
+            action += " 弹出 " + nodes[popped].label + "，它成为新的 rNode。";
+          } else {
+            action += " 栈已空，不再弹栈，rNode 清空。";
+          }
+        } else {
+          stack.push(nodeId);
+          pushed = nodeId;
+          lines.push(LINE.ifNode, LINE.push);
+          focus.push(LINE.push);
+        }
+      } else {
+        var parentId = stack[stack.length - 1];
+        var pLabel = nodes[parentId].label;
+        nodes[parentId].left = nodeId;
+        lines.push(LINE.elif, LINE.pre, LINE.left);
+
+        if (isNull){
+          nullSlot = { parent: parentId, side: "left" };
+          focus.push(LINE.left);
+          action = "读入 *：rNode 为空 → 把栈顶 " + pLabel + ".left 置空；然后弹栈。";
+        } else {
+          newEdge = { parent: parentId, side: "left", child: nodeId };
+          focus.push(LINE.left);
+          action = "读入 " + ch + "：rNode 为空 → 把 " + ch + " 挂成栈顶 " + pLabel + " 的左孩子。";
+        }
+
+        if (isNull){
+          lines.push(LINE.ifNode, LINE.elifPop);
+          popped = stack.pop();
+          rNode = popped;
+          lines.push(LINE.pop);
+          focus.push(LINE.pop);
+          action += " 弹出 " + nodes[popped].label + "，它成为新的 rNode。";
+        } else {
+          stack.push(nodeId);
+          pushed = nodeId;
+          lines.push(LINE.ifNode, LINE.push);
+          focus.push(LINE.push);
+        }
+      }
+
+      lines.push(LINE.inc);
+      if (newEdge) edges.push(newEdge);
+
+      steps.push({
+        kind: "step", i: i, ch: ch,
+        stack: stack.slice(), rNode: rNode,
+        revealed: revealed.slice(), edges: edges.slice(),
+        current: nodeId, pushed: pushed, popped: popped,
+        newEdge: newEdge, nullSlot: nullSlot,
+        action: action,
+        lines: Array.from(new Set(lines)).sort(function(a,b){ return a-b; }),
+        focus: Array.from(new Set(focus)).sort(function(a,b){ return a-b; })
+      });
+    }
+
+    if (stack.length !== 0 || rNode !== null || serializeTree(nodes) !== chars.join("")){
+      return { error: "这不是一个完整的先序序列：有节点没挂完，或者字符多了/少了。" };
+    }
+
+    steps.push({
+      kind: "end", i: n, ch: null,
+      stack: [], rNode: null,
+      revealed: nodes.map(function(nd){ return nd.id; }), edges: edges.slice(),
+      current: null, pushed: null, popped: null, newEdge: null, nullSlot: null,
+      action: "遍历结束：st 为空、rNode 为 None，返回 root。整棵树建好了。",
+      lines: [19, 20], focus: [20]
+    });
+
+    return { steps: steps, nodes: nodes };
+  }
+
+  // 按最终树的形状算坐标：中序决定 x，深度决定 y
+  function computeLayout(nodes){
+    var depth = new Map();
+    var inorder = [];
+    (function dfs(id, d){
+      if (id === null || id === undefined) return;
+      depth.set(id, d);
+      dfs(nodes[id].left, d + 1);
+      inorder.push(id);
+      dfs(nodes[id].right, d + 1);
+    })(0, 0);
+
+    var xi = new Map();
+    inorder.forEach(function(id, k){ xi.set(id, k); });
+
+    var gapX = 84, gapY = 98;
+    var pos = new Map();
+    var maxDepth = 0;
+    inorder.forEach(function(id){
+      var d = depth.get(id);
+      maxDepth = Math.max(maxDepth, d);
+      pos.set(id, { x: xi.get(id) * gapX, y: d * gapY });
+    });
+
+    var width = (inorder.length - 1) * gapX;
+    var height = maxDepth * gapY;
+    var padX = 74, padY = 74;
+    return {
+      pos: pos,
+      viewBox: (-padX) + " " + (-padY) + " " + (width + padX * 2) + " " + (height + padY * 2)
+    };
+  }
+
+  function renderCode(){
+    $("#code").innerHTML = CODE_LINES.map(function(line, i){
+      return '<div class="code-line" data-line="' + i + '">' +
+             '<span class="ln">' + (i + 1) + '</span>' +
+             '<span class="src">' + esc(line) + '</span></div>';
+    }).join("");
+  }
+
+  function renderSequence(step){
+    var el = $("#sequence");
+    el.innerHTML = state.chars.map(function(ch, k){
+      var done = k < step.i;
+      var isCurrent = (k === step.i) && step.kind !== "end";
+      var isNull = ch === "*";
+      return '<div class="char-cell ' + (done ? "done " : "") + (isCurrent ? "current " : "") + (isNull ? "is-null" : "") + '">' +
+             '<div class="char">' + esc(ch) + '</div>' +
+             '<div class="char-idx">' + k + '</div>' +
+             (isCurrent ? '<div class="caret">▲</div>' : '') +
+             '</div>';
+    }).join("");
+  }
+
+  function renderTree(step){
+    var svg = $("#tree");
+    var pos = state.layout.pos;
+    var parts = [];
+
+    step.edges.forEach(function(e){
+      var p = pos.get(e.parent), c = pos.get(e.child);
+      if (!p || !c) return;
+      var isNew = step.newEdge && step.newEdge.parent === e.parent && step.newEdge.child === e.child;
+      parts.push('<line class="edge ' + (isNew ? "new" : "") + '" x1="' + p.x + '" y1="' + p.y + '" x2="' + c.x + '" y2="' + c.y + '"></line>');
+    });
+
+    step.revealed.forEach(function(id){
+      var p = pos.get(id);
+      if (!p) return;
+      var node = state.nodes[id];
+      var cls = ["node"];
+      if (step.stack.indexOf(id) !== -1) cls.push("in-stack");
+      if (step.rNode === id) cls.push("rnode");
+      if (step.current === id) cls.push("current");
+      if ((step.kind === "init" && id === 0) || (step.kind === "step" && step.current === id)) cls.push("new");
+
+      var badge = "";
+      if (step.rNode === id){
+        badge = '<g class="rnode-badge">' +
+                '<rect x="-25" y="-42" width="50" height="17" rx="8.5"></rect>' +
+                '<text x="0" y="-31">rNode</text></g>';
+      }
+
+      parts.push('<g class="' + cls.join(" ") + '" transform="translate(' + p.x + ',' + p.y + ')">' +
+                 '<g class="inner"><circle r="22"></circle><text class="label">' + esc(node.label) + '</text></g>' +
+                 badge + '</g>');
+    });
+
+    if (step.nullSlot){
+      var pp = pos.get(step.nullSlot.parent);
+      if (pp){
+        var dir = step.nullSlot.side === "left" ? -1 : 1;
+        var nx = pp.x + dir * 40, ny = pp.y + 46;
+        parts.push('<g class="null-slot">' +
+                   '<line x1="' + pp.x + '" y1="' + pp.y + '" x2="' + nx + '" y2="' + ny + '"></line>' +
+                   '<circle cx="' + nx + '" cy="' + ny + '" r="13"></circle>' +
+                   '<text x="' + nx + '" y="' + ny + '">×</text></g>');
+      }
+    }
+
+    svg.setAttribute("viewBox", state.layout.viewBox);
+    svg.innerHTML = parts.join("");
+  }
+
+  function renderState(step){
+    var r = $("#rnode");
+    if (step.rNode === null){
+      r.innerHTML = '<span class="rnode-chip none">None</span><span class="hint">没有待补的右孩子</span>';
+    } else {
+      var fresh = step.kind === "step" && step.popped === step.rNode;
+      r.innerHTML = '<span class="rnode-chip ' + (fresh ? "pop" : "") + '">' + esc(state.nodes[step.rNode].label) + '</span>' +
+                    '<span class="hint">下一个右孩子挂到它身上</span>';
+    }
+
+    var stackEl = $("#stack");
+    if (!step.stack.length){
+      stackEl.innerHTML = '<div class="empty">空</div>';
+    } else {
+      stackEl.innerHTML = step.stack.map(function(id, k){
+        var top = k === step.stack.length - 1;
+        var justPushed = step.kind === "step" && step.pushed === id;
+        return '<div class="stack-item ' + (top ? "top " : "") + (justPushed ? "push" : "") + '">' +
+               '<span class="idx">st[' + k + ']</span>' +
+               '<span class="val">' + esc(state.nodes[id].label) + '</span></div>';
+      }).join("");
+    }
+
+    $("#readout").innerHTML = '<span>i</span><b>' + step.i + '</b>' +
+      '<span class="sep">|</span><span>s[i]</span><b>' + (step.ch === null ? "—" : esc(step.ch)) + '</b>';
+  }
+
+  function renderNarration(step){
+    $("#narration").textContent = step.action;
+    $("#step-badge").textContent = step.kind === "init" ? "初始化" : (step.kind === "end" ? "完成" : ("i = " + step.i));
+    $("#phase").textContent = step.kind === "init" ? "初始化" : (step.kind === "end" ? "完成" : ("读入 s[" + step.i + "] = " + step.ch));
+  }
+
+  function renderCodeHighlight(step){
+    var exec = new Set(step.lines), focus = new Set(step.focus);
+    document.querySelectorAll("#code .code-line").forEach(function(el){
+      var n = Number(el.dataset.line);
+      el.classList.toggle("exec", exec.has(n));
+      el.classList.toggle("focus", focus.has(n));
+    });
+  }
+
+  function updatePlayButton(){
+    var btn = $("#play");
+    btn.textContent = state.playing ? "⏸ 暂停" : "▶ 播放";
+  }
+
+  function render(){
+    var step = state.steps[state.idx];
+    renderSequence(step);
+    renderTree(step);
+    renderState(step);
+    renderNarration(step);
+    renderCodeHighlight(step);
+
+    $("#bar").style.width = ((state.idx / Math.max(1, state.steps.length - 1)) * 100) + "%";
+    $("#counter").textContent = (state.idx + 1) + " / " + state.steps.length;
+    $("#prev").disabled = state.idx === 0;
+    $("#next").disabled = state.idx === state.steps.length - 1;
+    $("#reset").disabled = state.idx === 0;
+    updatePlayButton();
+  }
+
+  function setStep(k){
+    var max = state.steps.length - 1;
+    state.idx = Math.max(0, Math.min(max, k));
+    render();
+  }
+
+  function pause(){
+    state.playing = false;
+    if (state.timer !== null){ clearTimeout(state.timer); state.timer = null; }
+    updatePlayButton();
+  }
+
+  function play(){
+    cancelAutoPlay();
+    if (state.steps.length < 2) return;
+    if (state.idx >= state.steps.length - 1) state.idx = 0;
+    state.playing = true;
+    updatePlayButton();
+    if (state.timer !== null) clearTimeout(state.timer);
+
+    var tick = function(){
+      if (!state.playing) return;
+      if (state.idx >= state.steps.length - 1){ pause(); return; }
+      setStep(state.idx + 1);
+      state.timer = setTimeout(tick, state.delay);
+    };
+    state.timer = setTimeout(tick, state.delay);
+  }
+
+  function showError(msg){
+    var el = $("#error");
+    el.textContent = msg;
+    el.hidden = false;
+  }
+  function hideError(){ $("#error").hidden = true; }
+
+  function load(input){
+    cancelAutoPlay();
+    pause();
+    var res = buildSteps(input);
+    if (res.error){ showError(res.error); return; }
+    hideError();
+
+    state.input = input;
+    state.chars = Array.from(input);
+    state.nodes = res.nodes;
+    state.steps = res.steps;
+    state.layout = computeLayout(res.nodes);
+    state.idx = 0;
+
+    $("#input").value = input;
+    renderCode();
+    render();
+  }
+
+  // ---------------- 事件 ----------------
+  $("#apply").addEventListener("click", function(){
+    load($("#input").value.trim());
+  });
+  $("#input").addEventListener("keydown", function(e){
+    if (e.key === "Enter") load(e.target.value.trim());
+  });
+  document.querySelectorAll(".preset").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      load(btn.dataset.s);
+    });
+  });
+
+  $("#reset").addEventListener("click", function(){ cancelAutoPlay(); pause(); setStep(0); });
+  $("#prev").addEventListener("click", function(){ cancelAutoPlay(); pause(); setStep(state.idx - 1); });
+  $("#next").addEventListener("click", function(){ cancelAutoPlay(); pause(); setStep(state.idx + 1); });
+  $("#play").addEventListener("click", function(){
+    cancelAutoPlay();
+    if (state.playing) pause(); else play();
+  });
+  $("#speed").addEventListener("change", function(e){
+    state.delay = Number(e.target.value);
+  });
+
+  document.addEventListener("pointerdown", cancelAutoPlay);
+  document.addEventListener("keydown", function(e){
+    cancelAutoPlay();
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+    if (e.key === "ArrowRight"){ e.preventDefault(); pause(); setStep(state.idx + 1); }
+    else if (e.key === "ArrowLeft"){ e.preventDefault(); pause(); setStep(state.idx - 1); }
+    else if (e.key === " "){ e.preventDefault(); if (state.playing) pause(); else play(); }
+  });
+
+  // ---------------- 初始化 ----------------
+  var qs = new URLSearchParams(location.search);
+  var startInput = qs.get("s") || "ABD**E**C**";
+  var hashStep = /^#\d+$/.test(location.hash) ? Number(location.hash.slice(1)) : null;
+  $("#input").value = startInput;
+
+  if (qs.has("static") || hashStep !== null) document.body.classList.add("static");
+  load(startInput);
+  if (hashStep !== null){
+    pause();
+    setStep(hashStep);
+  } else if (qs.has("step")){
+    pause();
+    setStep(Number(qs.get("step")) || 0);
+  } else if (!qs.has("static")){
+    autoTimer = setTimeout(function(){ play(); }, 1000);
+  }
+})();
+</script>
+</body>
+</html>

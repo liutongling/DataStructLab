@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>先序序列建树 · 共享游标 d 的走位</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#fff; --ink:#1f2430; --sub:#5b6472; --line:#e3e6ec;
+    --blue:#2563eb; --blueBg:#eaf1ff; --blueBd:#d3e0ff;
+    --red:#e11d48; --redBg:#ffeef2; --redBd:#ffd4de;
+    --green:#0f9d58; --greenBg:#e9f7ef; --greenBd:#c8ead6;
+    --purple:#7c3aed; --purpleBg:#f4edff; --purpleBd:#e4d8ff;
+    --amber:#d97706; --amberBg:#fff5e6; --amberBd:#ffe1b8;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+    font-size:14px;line-height:1.55;}
+  .wrap{max-width:1260px;margin:0 auto;padding:18px 18px 34px;}
+  h1{font-size:19px;margin:0 0 3px;}
+  h1 span{font-size:13px;font-weight:400;color:var(--sub);}
+  .sub{color:var(--sub);font-size:13px;margin-bottom:12px;}
+  .sub code{background:#eef1f6;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;}
+  .sub b{color:var(--ink);}
+
+  .ctrl{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:11px 13px;box-shadow:var(--shadow);margin-bottom:10px;
+    display:flex;flex-wrap:wrap;gap:9px;align-items:center;}
+  button{font-family:inherit;font-size:13px;cursor:pointer;border-radius:8px;
+    border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px;transition:.12s;}
+  button:hover{background:#f0f3f8;border-color:#cfd6e2;}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;}
+  button.primary:hover{background:#1d4fd7;}
+  button:disabled{opacity:.42;cursor:not-allowed;}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .seg button{border:none;border-radius:0;padding:6px 11px;background:#fff;}
+  .seg button.on{background:var(--blueBg);color:var(--blue);font-weight:600;}
+  .spacer{flex:1;}
+  .stepno{font-size:12.5px;color:var(--sub);font-family:Consolas,monospace;}
+
+  /* ---------- 实例选择 ---------- */
+  .cases{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
+  .cbtn{display:inline-flex;align-items:center;gap:8px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;padding:5px 11px 5px 6px;
+    font-size:12.5px;color:var(--ink);cursor:pointer;transition:.12s;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);}
+  .cbtn:hover{background:#f5f7fb;border-color:#cfd6e2;}
+  .cbtn .num{width:19px;height:19px;border-radius:6px;background:#eef1f6;color:var(--sub);
+    display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;
+    font-family:Consolas,monospace;flex:0 0 auto;}
+  .cbtn .sq{font-family:Consolas,monospace;font-size:11px;color:#a2aab7;letter-spacing:.3px;
+    max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .cbtn b{font-weight:700;}
+  .cbtn.on{background:var(--blueBg);border-color:var(--blue);color:#1b3f8f;}
+  .cbtn.on .num{background:var(--blue);color:#fff;}
+  .cbtn.on .sq{color:#5b7ec9;}
+
+  .bar{height:5px;background:#e8ebf1;border-radius:3px;overflow:hidden;margin-bottom:13px;}
+  .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#0f9d58);transition:.2s;}
+
+  .main{display:grid;grid-template-columns:470px minmax(0,1fr);gap:16px;align-items:start;}
+  .col{min-width:0;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:var(--shadow);overflow:hidden;}
+  .card + .card{margin-top:12px;}
+  .card-h{font-size:12px;color:var(--sub);padding:8px 13px 0;font-weight:600;letter-spacing:.3px;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .card-h .badge{font-size:10.5px;font-weight:700;color:#fff;background:var(--purple);
+    padding:1px 7px;border-radius:5px;letter-spacing:.4px;}
+  .card-h .hint{font-weight:400;color:#98a1af;font-size:11px;}
+  .card-b{padding:10px 13px 13px;}
+
+  .curline{font-size:13px;padding:10px 12px;border-radius:10px;background:var(--blueBg);
+    color:#1b3f8f;border:1px solid var(--blueBd);min-height:64px;line-height:1.6;}
+  .curline.c-build{background:var(--greenBg);color:#0b6b3d;border-color:var(--greenBd);}
+  .curline.c-null{background:var(--redBg);color:#9f1239;border-color:var(--redBd);}
+  .curline.c-adv{background:var(--amberBg);color:#8a5209;border-color:var(--amberBd);}
+  .curline.c-ret{background:var(--purpleBg);color:#5b21b6;border-color:var(--purpleBd);}
+  .curline.c-final{background:var(--greenBg);color:#0b6b3d;border-color:var(--greenBd);}
+  .curline code{background:rgba(255,255,255,.75);padding:0 4px;border-radius:3px;
+    font-family:Consolas,monospace;font-size:12px;}
+  .curline b{font-weight:800;}
+
+  .why{margin-top:9px;font-size:12.5px;color:var(--ink);background:#fafbfd;
+    border:1px dashed #dde2ea;border-radius:9px;padding:9px 11px;min-height:88px;}
+  .why .note{display:block;color:#8a5a0a;line-height:1.62;}
+  .why .note b{color:var(--amber);}
+  .why .note code{background:#fdf3e3;padding:0 3px;border-radius:3px;font-family:Consolas,monospace;font-size:11.5px;}
+  .why .note.dim{color:#9aa3b1;}
+  .why .note.dim b{color:#7b8494;}
+  .why .note.dim code{background:#f1f3f7;color:#7b8494;}
+
+  .codebox{padding:8px 6px 12px;}
+  .ln{display:block;font-family:Consolas,"Courier New",monospace;font-size:12.5px;line-height:1.88;
+    padding:0 10px 0 8px;border-radius:5px;border-left:3px solid transparent;color:#3c4453;
+    white-space:pre;transition:background .12s;}
+  .ln .no{display:inline-block;width:22px;color:#b6bec9;text-align:right;margin-right:10px;
+    user-select:none;font-size:11px;}
+  .ln.on{background:var(--blueBg);border-left-color:var(--blue);font-weight:700;color:#1b3f8f;}
+  .ln.on2{background:var(--greenBg);border-left-color:var(--green);font-weight:700;color:#0b6b3d;}
+  .ln.on3{background:var(--amberBg);border-left-color:var(--amber);font-weight:700;color:#8a5209;}
+  .ln.on4{background:var(--redBg);border-left-color:var(--red);font-weight:700;color:#9f1239;}
+  .ln.on5{background:var(--purpleBg);border-left-color:var(--purple);font-weight:700;color:#5b21b6;}
+  .ln.on .no,.ln.on2 .no,.ln.on3 .no,.ln.on4 .no,.ln.on5 .no{color:inherit;opacity:.6;}
+
+  .notes{display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--sub);}
+  .notes div{display:flex;gap:8px;line-height:1.55;}
+  .notes em{font-style:normal;font-weight:800;color:var(--blue);font-family:Consolas,monospace;
+    flex:0 0 auto;width:14px;}
+  .notes code{background:#eef1f6;padding:0 4px;border-radius:3px;font-family:Consolas,monospace;
+    font-size:11.5px;color:#3c4453;}
+
+  /* ---------- 序列条 ---------- */
+  .seqwrap{position:relative;padding:22px 0 40px;display:flex;justify-content:center;}
+  .seq{display:flex;gap:6px;position:relative;}
+  .cell{position:relative;width:var(--cw,46px);height:48px;border-radius:8px;border:1.5px solid var(--line);
+    background:#fff;display:flex;align-items:center;justify-content:center;
+    font-family:Consolas,monospace;font-size:calc(var(--cw,46px) * .41);font-weight:700;color:#c5ccd7;
+    transition:background .2s,border-color .2s,color .2s,box-shadow .2s;}
+  .cell .ix{position:absolute;left:0;right:0;top:-16px;text-align:center;font-size:9.5px;
+    font-style:normal;font-weight:400;color:#c2c9d4;font-family:Consolas,monospace;
+    line-height:1;transition:color .2s;}
+  .cell.used{background:#f3f5f8;color:#aeb6c2;border-color:#e9ecf1;}
+  .cell.hot{background:var(--blueBg);border-color:var(--blue);color:var(--blue);
+    box-shadow:0 0 0 3px rgba(37,99,235,.12);}
+  .cell.hot.sharp{background:var(--redBg);border-color:var(--red);color:var(--red);
+    box-shadow:0 0 0 3px rgba(225,29,72,.12);}
+  .cell.hot .ix{color:var(--blue);}
+  .cell.hot.sharp .ix{color:var(--red);}
+
+  .cursor{position:absolute;top:52px;transform:translateX(-50%);text-align:center;
+    transition:left .3s ease;pointer-events:none;}
+  .cursor .tri{font-size:12px;color:var(--blue);line-height:1;}
+  .cursor .dlab{font-family:Consolas,monospace;font-size:11.5px;font-weight:800;color:var(--blue);
+    margin-top:2px;white-space:nowrap;}
+  .cursor.sharp .tri,.cursor.sharp .dlab{color:var(--red);}
+
+  /* ---------- 树 ---------- */
+  .row2{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:14px;align-items:start;}
+  .treewrap{position:relative;width:400px;height:300px;margin:0 auto;border-radius:8px;
+    background:linear-gradient(#fbfcfe,#fff);border:1px solid #eef1f6;}
+  .nd{position:absolute;width:44px;height:44px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:Consolas,monospace;font-size:16px;font-weight:700;
+    border:2px solid var(--green);background:var(--greenBg);color:#0b6b3d;
+    opacity:0;transform:scale(.5);transition:opacity .3s,transform .3s;z-index:2;}
+  .nd.on{opacity:1;transform:scale(1);}
+  .nd.cur{outline:2.5px solid rgba(15,157,88,.38);outline-offset:3px;}
+  .lnk{opacity:0;transition:opacity .3s;}
+  .treehint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:12.5px;color:#c5ccd7;z-index:1;transition:opacity .3s;pointer-events:none;
+    text-align:center;padding:0 30px;line-height:1.7;}
+
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:9px;font-size:11.5px;color:var(--sub);
+    justify-content:center;}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;
+    vertical-align:-2px;border:2px solid;}
+
+  /* ---------- 栈帧 ---------- */
+  .frames{display:flex;flex-direction:column;gap:7px;min-height:238px;}
+  .fr{border:1.5px solid var(--line);border-radius:9px;background:#fff;padding:6px 9px 7px;
+    transition:.18s;}
+  .fr.top{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.10);}
+  .fr.done{border-color:var(--purple);background:#fcfaff;}
+  .fr .ft{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+  .fr .ft b{font-family:Consolas,monospace;font-size:16px;font-weight:800;color:var(--blue);}
+  .fr.done .ft b{color:#5b21b6;}
+  .fr .ft span{font-size:10.5px;font-weight:700;color:var(--sub);background:#eef1f6;
+    border-radius:5px;padding:1px 6px;}
+  .fr.top .ft span{background:var(--blueBg);color:var(--blue);}
+  .fr .fb{display:flex;gap:12px;margin-top:3px;font-family:Consolas,monospace;font-size:11.5px;}
+  .fr .fb i{font-style:normal;color:#9aa3b1;}
+  .fr .fb u{text-decoration:none;font-weight:700;color:#c9d0da;}
+  .fr .fb u.set{color:var(--ink);}
+  .fr .fb u.nul{color:var(--red);}
+  .fr .fb u.fl{animation:fl .9s ease-out;border-radius:3px;}
+  @keyframes fl{0%{background:#ffe066;color:#7a4a00;}100%{background:transparent;}}
+  .empty-stack{font-size:12.5px;color:#b8c0cc;padding:18px 2px;}
+
+  .result{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:var(--shadow);padding:9px 13px;margin-top:12px;font-size:12.5px;color:var(--sub);}
+  .result b{color:var(--ink);font-family:Consolas,monospace;font-size:14px;}
+  .result .tag{background:#eef1f6;border-radius:6px;padding:2px 8px;font-size:11.5px;}
+  .result.ok{background:var(--greenBg);border-color:var(--greenBd);}
+  .result.ok b{color:#0b6b3d;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>先序序列建树 <span>· 共享游标 d 的走位</span></h1>
+  <div class="sub">
+    这 12 行代码真正难的不是建树，是 <code>*d</code> 这个<b>所有递归层共用</b>的游标怎么走。
+    当前实例：<b id="subname">—</b>，<span id="subdesc"></span>
+  </div>
+
+  <div class="ctrl">
+    <button class="primary" id="btnPlay">播放</button>
+    <button id="btnPrev">上一步</button>
+    <button id="btnNext">下一步</button>
+    <button id="btnReset">重来</button>
+    <div class="seg" id="segSpeed">
+      <button data-s="2.0">0.5x</button>
+      <button data-s="1.35" class="on">1x</button>
+      <button data-s="0.85">1.5x</button>
+      <button data-s="0.5">2.5x</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="stepno" id="stepno">第 1 / 22 步</div>
+  </div>
+
+  <div class="cases" id="cases"></div>
+  <div class="bar"><i id="prog"></i></div>
+
+  <div class="main">
+    <!-- 左列 -->
+    <div class="col">
+      <div class="card">
+        <div class="card-h">本步在做什么</div>
+        <div class="card-b">
+          <div class="curline" id="curline"></div>
+          <div class="why" id="why"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">createBTree 的源码 <span class="badge">原样</span>
+          <span class="hint">12 行，每一行都会亮</span></div>
+        <div class="codebox" id="codebox"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">三句话</div>
+        <div class="card-b">
+          <div class="notes">
+            <div><em>①</em><span><code>int *d</code> 是指针，<b>所有层共用一份下标</b>。所以函数不需要额外返回“走到哪了”。</span></div>
+            <div><em>②</em><span><code>return NULL</code> 时 <b>d 不动</b>，那个 <code>#</code> 留给父层的 <code>*d += 1</code> 跳过。</span></div>
+            <div><em>③</em><span>左递归后有 <code>*d += 1</code>，<b>右递归后没有</b> —— 右子树结束就等于整棵子树结束。</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右列 -->
+    <div class="col">
+      <div class="card">
+        <div class="card-h">先序序列 <span class="hint" id="seqmeta"># 表示空子树；游标 d 全程只向右</span></div>
+        <div class="card-b" style="padding-bottom:6px;">
+          <div class="seqwrap" id="seqwrap">
+            <div class="seq" id="seq"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="card">
+          <div class="card-h">建出来的树 <span class="hint">节点出现时就是 malloc 那一刻</span></div>
+          <div class="card-b">
+            <div class="treewrap" id="treewrap"></div>
+            <div class="legend">
+              <span><i style="border-color:#0f9d58;background:#e9f7ef"></i>已建好的节点</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h">递归调用栈 <span class="hint">上=栈顶</span></div>
+          <div class="card-b">
+            <div class="frames" id="frames"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="result" id="result"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 实例表 ================= */
+var CASES = [
+  { label:'左链 + 右单支', seq:'ABD###C##',
+    why:'左子树是一条链、右子树只有一个点。最能看出同一个 <code>*d += 1</code> 在不同层跳过的字符并不一样' },
+  { label:'满二叉树 3 层', seq:'ABD##E##CF##G##',
+    why:'左右完全对称、四个叶子。每层 <code>*d += 1</code> 的落点整齐可数，最不容易看花' },
+  { label:'左斜链', seq:'ABC####',
+    why:'全是左孩子。连续三次 <code>*d += 1</code>，每次只让出一个字符位' },
+  { label:'右斜链', seq:'A#B#C##',
+    why:'全是右孩子。每层的空左位都要靠一次 <code>*d += 1</code> 越过，是“跳过 #”这个说法最像的地方' },
+  { label:'空树', seq:'#',
+    why:'第一个字符就是 <code>#</code>，读一眼就 return NULL。游标一步没动，也没有任何一层被压栈' }
+];
+
+var CODE = [
+  'BNodePtr createBTree(char a[], int *d, int len)',
+  '{',
+  '    if (*d &gt; len || a[*d] == \'#\')',
+  '        return NULL;',
+  '    BNodePtr p = (BNodePtr)malloc(sizeof(BNode));',
+  '    p-&gt;data = a[*d];',
+  '    *d += 1;',
+  '    p-&gt;lchild = createBTree(a, d, len);',
+  '    *d += 1;',
+  '    p-&gt;rchild = createBTree(a, d, len);',
+  '    return p;',
+  '}'
+];
+
+/* ================= 状态（每个实例重建） ================= */
+var ci = 0;                  /* 当前实例下标 */
+var SEQ = [], LEN = 0;
+var steps = [], TOTAL = 0;
+var d = 0, frames = [], built = [], seen = [], noteUsed = {};
+var POS = {}, LINKS = [], NAMES = [];
+var CW = 46, GAP = 6;
+
+/* ================= 参考解析：只用来算树形和坐标 ================= */
+function parseTree(seq){
+  var i = 0;
+  function go(){
+    if (i >= seq.length || seq[i] === '#'){ i++; return null; }
+    var n = { v: seq[i++], l: null, r: null };
+    n.l = go();
+    n.r = go();
+    return n;
+  }
+  return go();
+}
+
+/* ================= 自动布局：按子树宽度分区间 ================= */
+function layoutTree(root){
+  var out = { POS:{}, NAMES:[], LINKS:[] };
+  if (!root) return out;
+
+  var W = 400, H = 300, R = 22, padX = 34, padY = 30;
+  var all = [];
+
+  (function walk(n, dep, parent){
+    n.dep = dep;
+    all.push(n);
+    out.NAMES.push(n.v);
+    if (parent) out.LINKS.push([parent.v, n.v]);
+    if (n.l) walk(n.l, dep + 1, n);
+    if (n.r) walk(n.r, dep + 1, n);
+  })(root, 0, null);
+
+  /* 横向：先自底向上量出每棵子树要占几“格”，再自顶向下把区间分下去。
+     只有一个孩子时，父子之间固定错开一格 —— 既不会叠在一起，也不会画成一条竖线。 */
+  function measure(n){
+    var wl = n.l ? measure(n.l) : 0;
+    var wr = n.r ? measure(n.r) : 0;
+    if (n.l && n.r){ n.wL = wl; n.wR = wr; return wl + wr; }
+    if (n.l){ n.wL = wl; return wl + 1; }
+    if (n.r){ n.wR = wr; return wr + 1; }
+    return 1;
+  }
+  function place(n, x0){
+    if (!n.l && !n.r){ n._x = x0 + 0.5; return; }
+    if (n.l && n.r){
+      place(n.l, x0);
+      place(n.r, x0 + n.wL);
+      n._x = (n.l._x + n.r._x) / 2;
+    } else if (n.l){
+      place(n.l, x0);
+      n._x = x0 + n.wL + 0.5;
+    } else {
+      place(n.r, x0 + 1);
+      n._x = x0 + 0.5;
+    }
+  }
+  measure(root);
+  place(root, 0);
+
+  var xs = all.map(function(n){ return n._x; });
+  var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+  var span = maxX - minX;
+  var unit = span > 1e-9 ? Math.min((W - 2 * padX) / span, 100) : 0;
+  var left = span > 1e-9 ? (W - span * unit) / 2 : W / 2;
+
+  /* 纵向：按深度平均分，再整体居中 */
+  var maxDep = Math.max.apply(null, all.map(function(n){ return n.dep; }));
+  var gapY = maxDep ? Math.min(94, (H - 2 * padY - 2 * R) / maxDep) : 0;
+  var totalH = maxDep * gapY;
+  var y0 = padY + R + (H - 2 * padY - 2 * R - totalH) / 2;
+
+  all.forEach(function(n){
+    n.x = span > 1e-9 ? left + (n._x - minX) * unit : W / 2;
+    n.y = y0 + n.dep * gapY;
+    out.POS[n.v] = [Math.round(n.x), Math.round(n.y)];
+  });
+  return out;
+}
+
+/* ================= 生成步骤 ================= */
+function emit(lines, kind, desc, opt){
+  var o = opt || {};
+  steps.push({
+    lines: lines, kind: kind, desc: desc,
+    note: o.note || '',
+    read: (o.read === undefined ? -1 : o.read),
+    hl: o.hl || '',
+    join: o.join || null,
+    d: d,
+    frames: frames.map(function(f){ return {node:f.node, l:f.l, r:f.r}; }),
+    built: built.slice(),
+    seen: seen.slice(),
+    depth: frames.length
+  });
+}
+
+function mark(i){ if (seen.indexOf(i) < 0) seen.push(i); }
+
+/* 同一类批注每个实例只讲一次，避免每一步都在重复 */
+function autoNote(key, text){
+  if (noteUsed[key]) return '';
+  noteUsed[key] = true;
+  return text;
+}
+
+function create(parent, side){
+  var idx = d;
+  var callLine = (parent === null) ? 1 : (side === 'l' ? 8 : 10);
+
+  /* ---- 读到 #：直接返回，不建节点、不推进 ---- */
+  if (idx > LEN - 1 || SEQ[idx] === '#'){
+    mark(idx);
+    if (parent !== null){
+      var f0 = frames[frames.length - 1];
+      if (side === 'l') f0.l = null; else f0.r = null;
+    }
+    emit([callLine, 3, 4], 'null',
+      parent === null
+        ? 'main 调用 <code>createBTree</code>；第 3 行读 <code>a[0] = #</code>，直接 <code>return NULL</code> —— <b>建出来的是一棵空树</b>'
+        : '第 ' + callLine + ' 行调用 → 读 <code>a[' + idx + '] = #</code>：第 3 行命中，直接 <code>return NULL</code>',
+      {read: idx,
+       note: autoNote('null',
+         parent === null
+           ? '<b>根就是 <code>#</code>，递归连第二层都没进去。</b>游标停在 0 一动不动 —— 空树需要的信息只有一个 <code>#</code>，后面的字符一个也不会被读到。'
+           : '<b>注意游标没有动，还停在 ' + idx + '。</b>这个 <code>#</code> 不是没人管 —— 父层接着执行的 <code>*d += 1</code> 会把它跨过去。')});
+    return null;
+  }
+
+  /* ---- 读到字母：建节点 ---- */
+  var name = SEQ[idx];
+  mark(idx);
+  frames.push({node:name, l:undefined, r:undefined});
+  emit([callLine, 3].concat(parent === null ? [2] : []), 'read',
+    (parent === null
+      ? 'main 调用 <code>createBTree</code>，d = 0；第 3 行判断读 <code>a[0] = <b>' + SEQ[0] + '</b></code>，不是 #，继续往下'
+      : '第 ' + callLine + ' 行调用 <code>createBTree(a, d, len)</code> 求' + (side === 'l' ? '左' : '右') + '子树 → 进入新一层，读 <code>a[' + idx + '] = <b>' + name + '</b></code>，不是 #'),
+    {read: idx,
+     note: autoNote(parent === null ? 'readRoot' : 'readChild',
+       parent === null
+         ? '<code>int *d</code> 是<b>所有递归层共用的一个下标</b>。这就是为什么函数不需要返回“走到哪了”：位置本来就只有一份。'
+         : '读到的是 <b>' + name + '</b>、不是 <code>#</code>，说明上一次 <code>*d += 1</code> 的落点正好落在它头上：多跳一格会漏掉这个节点，少跳一格会把父节点重读一遍。')});
+
+  d = idx + 1;
+  built.push(name);
+  emit([5, 6, 7], 'build',
+    'malloc 出新节点，<code>p-&gt;data = \'' + name + '\'</code>；紧跟的 <code>*d += 1</code> 把游标推开，<b>d: ' + idx + ' → ' + d + '</b>'
+    + (parent === null ? '' : '。它挂在 ' + parent + ' 的' + (side === 'l' ? '左' : '右') + '边'),
+    {read: idx, join: parent === null ? null : {p:parent, s:side, n:name},
+     note: autoNote('build',
+       '第 5 行 malloc 的那一刻，节点在右侧出现。<b>此时 <code>lchild / rchild</code> 都还是 <code>?</code></b> —— 要等下面两次递归返回，它们才会被填上。')});
+
+  /* ---- 左子树 ---- */
+  var Lc = create(name, 'l');
+  var fr = frames[frames.length - 1];
+  fr.l = Lc;
+  d = d + 1;
+  emit([8, 9], 'adv',
+    '回到 <b>' + name + '</b> 这一层：<code>p-&gt;lchild = ' + (Lc === null ? 'NULL' : Lc) + '</code>，接着执行第 9 行 <code>*d += 1</code>，<b>游标 ' + (d-1) + ' → ' + d + '</b>',
+    {note: autoNote('adv',
+      '<b>全代码最容易看错的一行。</b>左调用返回时，游标停在“左子树最后占用的那个字符”上；<code>*d += 1</code> 是把它挪到<b>右子树的起点</b>，不是笼统地“跳过 #”。')});
+
+  /* ---- 右子树 ---- */
+  var Rc = create(name, 'r');
+  frames[frames.length - 1].r = Rc;
+
+  /* ---- 返回 ---- */
+  emit([11], 'ret', '<code>return p</code>，<b>' + name + '</b> 出栈（此时 d = ' + d + '）'
+    + (parent === null ? '，栈里已经不剩任何一层' : ''),
+    {note: autoNote('ret',
+      '<b>右递归后面没有 <code>*d += 1</code>。</b>因为右子树结束就等于整棵子树结束，游标已经在终点；再动一次，就会把下一个节点的字符吃掉。')});
+  frames.pop();
+
+  if (parent === null){
+    emitFinal(name);
+  }
+  return name;
+}
+
+function emitFinal(rootName){
+  emit([11, 12], 'final',
+    '<b>栈已空，建树完成。</b>d 停在 <b>' + d + '</b> —— 正好是最后一个字符的下标（序列长度 ' + LEN + '）',
+    {note: rootName
+      ? '<b>' + built.length + ' 个节点 + ' + (LEN - built.length) + ' 个 # = ' + LEN + ' 个字符</b>，每个都只被读过一次。游标一路向右、从不回头，所以时间是 O(n)。右递归后不再 +1，不是省事，是因为再动就错了。'
+      : '<b>空树只需要一个 <code>#</code>。</b>游标停在 0 一动不动，递归也只进出了最外面那一层 —— 这就是 <code>return NULL</code> 这条出口的全部工作。'});
+}
+
+/* ================= 渲染 ================= */
+function $(id){ return document.getElementById(id); }
+
+function buildSeq(){
+  var n = LEN;
+  var cw = Math.min(46, Math.floor((700 - GAP * (n - 1)) / n));
+  CW = cw;
+  $('seqwrap').style.setProperty('--cw', cw + 'px');
+  var h = '';
+  SEQ.forEach(function(ch, i){
+    h += '<div class="cell" id="c' + i + '"><i class="ix">' + i + '</i><b>' + ch + '</b></div>';
+  });
+  h += '<div class="cursor" id="cursor"><div class="tri">▲</div><div class="dlab">d = 0</div></div>';
+  $('seq').innerHTML = h;
+}
+
+function buildTree(){
+  var s = '';
+  if (NAMES.length){
+    s += '<svg width="400" height="300" style="position:absolute;inset:0;z-index:1;pointer-events:none;">';
+    LINKS.forEach(function(p, i){
+      s += '<line class="lnk" id="k' + i + '" x1="' + POS[p[0]][0] + '" y1="' + POS[p[0]][1]
+         + '" x2="' + POS[p[1]][0] + '" y2="' + POS[p[1]][1]
+         + '" stroke="#c9d5cb" stroke-width="1.8"/>';
+    });
+    s += '</svg>';
+  }
+  s += '<div class="treehint" id="treehint">'
+     + (NAMES.length ? '节点会在第 6 行 malloc 的那一刻出现' : '这个实例建出来的是一棵空树<br>整棵树一个节点都没有')
+     + '</div>';
+  NAMES.forEach(function(n){
+    s += '<div class="nd" id="n' + n + '" style="left:' + (POS[n][0]-22) + 'px;top:' + (POS[n][1]-22) + 'px;">' + n + '</div>';
+  });
+  $('treewrap').innerHTML = s;
+}
+
+(function buildCode(){
+  var h = '';
+  CODE.forEach(function(t, i){
+    h += '<span class="ln" data-n="' + (i+1) + '"><span class="no">' + (i+1) + '</span>' + t + '</span>';
+  });
+  $('codebox').innerHTML = h;
+})();
+
+var LINE_CLS = {read:'on', build:'on2', adv:'on3', 'null':'on4', ret:'on5', final:'on2'};
+var CARD_CLS = {read:'', build:'c-build', adv:'c-adv', 'null':'c-null', ret:'c-ret', final:'c-final'};
+/* 没有重点批注的步，用一句灰色弱提示垫着，避免整块虚线框空着 */
+var SHORT = {
+  read:  '每进一层，都要在同一个位置上再判一次 <code>#</code>。',
+  build: '节点已经建好，<code>lchild / rchild</code> 还是空的，等递归回来填。',
+  adv:   '左子树收尾，游标前进一格，准备进入右子树。',
+  'null':'读到 <code>#</code>：不建节点、不动游标，直接返回。',
+  ret:   '这一层结束出栈，控制权交回父层。'
+};
+
+var cur = 1, playing = false, speed = 1.35, tid = null;
+
+function render(){
+  var s = steps[cur-1];
+
+  $('stepno').textContent = '第 ' + cur + ' / ' + TOTAL + ' 步';
+  $('prog').style.width = (cur / TOTAL * 100) + '%';
+  $('btnPrev').disabled = (cur === 1);
+  $('btnNext').disabled = (cur === TOTAL);
+  $('btnPlay').textContent = playing ? '暂停' : (cur === TOTAL ? '重播' : '播放');
+
+  /* 说明 */
+  var cl = $('curline');
+  cl.className = 'curline' + (CARD_CLS[s.kind] ? ' ' + CARD_CLS[s.kind] : '');
+  cl.innerHTML = s.desc;
+  $('why').innerHTML = s.note
+    ? '<span class="note">' + s.note + '</span>'
+    : (SHORT[s.kind] ? '<span class="note dim">' + SHORT[s.kind] + '</span>' : '');
+
+  /* 代码 */
+  var lns = $('codebox').children;
+  for (var i = 0; i < lns.length; i++){
+    lns[i].className = 'ln' + (s.lines.indexOf(i+1) >= 0 ? ' ' + LINE_CLS[s.kind] : '');
+  }
+
+  /* 序列条 */
+  var isSharp = (s.read >= 0 && SEQ[s.read] === '#');
+  for (var j = 0; j < LEN; j++){
+    var c = $('c' + j);
+    var cls = 'cell';
+    if (j === s.read) cls += ' hot' + (isSharp ? ' sharp' : '');
+    else if (s.seen.indexOf(j) >= 0) cls += ' used';
+    c.className = cls;
+  }
+  var cu = $('cursor');
+  cu.style.left = (s.read >= 0 ? s.read : Math.min(s.d, LEN-1)) * (CW + GAP) + CW/2 + 'px';
+  cu.className = 'cursor' + (isSharp ? ' sharp' : '');
+  cu.querySelector('.dlab').textContent = 'd = ' + s.d;
+
+  /* 树 */
+  var topNode = s.frames.length ? s.frames[s.frames.length - 1].node : null;
+  NAMES.forEach(function(n){
+    var el = $('n' + n);
+    var on = s.built.indexOf(n) >= 0;
+    el.className = 'nd' + (on ? ' on' : '') + (n === topNode && on ? ' cur' : '');
+  });
+  LINKS.forEach(function(p, k){
+    var on = s.built.indexOf(p[0]) >= 0 && s.built.indexOf(p[1]) >= 0;
+    var e = $('k' + k);
+    if (e) e.style.opacity = on ? 1 : 0;
+  });
+  var hint = $('treehint');
+  if (hint) hint.style.opacity = s.built.length ? 0 : 1;
+
+  /* 栈帧 */
+  var fh = '';
+  if (!s.frames.length){
+    fh = '<div class="empty-stack">栈已空</div>';
+  } else {
+    for (var m = s.frames.length - 1; m >= 0; m--){
+      var f = s.frames[m];
+      var isTop = (m === s.frames.length - 1);
+      var allDone = (f.l !== undefined && f.r !== undefined);
+      var phase = f.l === undefined ? '求左' : (f.r === undefined ? '求右' : '待返回');
+      fh += '<div class="fr' + (isTop ? ' top' : '') + (allDone ? ' done' : '') + '">';
+      fh += '<div class="ft"><b>' + f.node + '</b><span>' + phase + '</span></div>';
+      fh += '<div class="fb">'
+         + '<i>lchild</i>' + cell(f.l, s.hl === f.node + '.l')
+         + '<i>rchild</i>' + cell(f.r, s.hl === f.node + '.r')
+         + '</div>';
+      fh += '</div>';
+    }
+  }
+  $('frames').innerHTML = fh;
+
+  /* 底部 */
+  var rs = $('result');
+  if (s.kind === 'final'){
+    rs.className = 'result ok';
+    rs.innerHTML = '<span class="tag">建树完成</span> 画了 <b>' + s.built.length + '</b> 个节点'
+      + '<span class="tag">游标终点</span> <b>d = ' + s.d + '</b>'
+      + '<span>共 ' + LEN + ' 个字符 = ' + s.built.length + ' 个节点 + ' + (LEN - s.built.length) + ' 个 #</span>';
+  } else {
+    rs.className = 'result';
+    rs.innerHTML = '<span class="tag">游标</span> <b>d = ' + s.d + '</b>'
+      + '<span class="tag">已读</span> <b>' + s.seen.length + ' / ' + LEN + '</b>'
+      + '<span class="tag">栈深</span> <b>' + s.depth + '</b>';
+  }
+}
+
+function cell(v, flash){
+  if (v === undefined) return '<u>?</u>';
+  if (v === null) return '<u class="nul' + (flash ? ' fl' : '') + '">NULL</u>';
+  return '<u class="set' + (flash ? ' fl' : '') + '">' + v + '</u>';
+}
+
+/* ================= 实例装载 ================= */
+function buildCase(i, keepStep){
+  ci = i;
+  var cs = CASES[i];
+  SEQ = cs.seq.split('');
+  LEN = SEQ.length;
+
+  steps = []; d = 0; frames = []; built = []; seen = []; noteUsed = {};
+
+  var root = parseTree(SEQ);
+  var lay = layoutTree(root);
+  POS = lay.POS; LINKS = lay.LINKS; NAMES = lay.NAMES;
+
+  create(null, null);
+  if (steps[steps.length - 1].kind !== 'final') emitFinal(null);
+  TOTAL = steps.length;
+
+  buildSeq();
+  buildTree();
+
+  /* 文案 */
+  $('subname').textContent = cs.label;
+  $('subdesc').innerHTML = cs.why;
+  $('seqmeta').textContent = '共 ' + LEN + ' 个字符，其中 ' + (LEN - built.length) + ' 个 #；游标 d 全程只向右';
+
+  /* 按钮态 */
+  var btns = $('cases').children;
+  for (var k = 0; k < btns.length; k++) btns[k].className = 'cbtn' + (k === i ? ' on' : '');
+
+  stop();
+  cur = keepStep ? Math.min(cur, TOTAL) : 1;
+  render();
+}
+
+/* 实例按钮 */
+(function buildCaseBtns(){
+  var h = '';
+  CASES.forEach(function(c, i){
+    h += '<div class="cbtn" data-i="' + i + '">'
+       + '<span class="num">' + (i+1) + '</span>'
+       + '<b>' + c.label + '</b>'
+       + '<span class="sq">' + c.seq + '</span></div>';
+  });
+  $('cases').innerHTML = h;
+  var btns = $('cases').children;
+  for (var k = 0; k < btns.length; k++){
+    btns[k].onclick = function(){
+      var idx = parseInt(this.getAttribute('data-i'), 10);
+      if (idx !== ci) buildCase(idx, false);
+    };
+  }
+})();
+
+/* ================= 控制 ================= */
+function stop(){ playing = false; if (tid){ clearTimeout(tid); tid = null; } }
+function tick(){
+  if (!playing) return;
+  if (cur >= TOTAL){ stop(); render(); return; }
+  cur++; render();
+  tid = setTimeout(tick, speed * 1000);
+}
+function play(){
+  if (playing){ stop(); render(); return; }
+  if (cur >= TOTAL) cur = 1;
+  playing = true; render();
+  tid = setTimeout(tick, speed * 1000);
+}
+$('btnPlay').onclick = play;
+$('btnPrev').onclick = function(){ stop(); if (cur > 1){ cur--; render(); } };
+$('btnNext').onclick = function(){ stop(); if (cur < TOTAL){ cur++; render(); } };
+$('btnReset').onclick = function(){ stop(); cur = 1; render(); };
+
+var segBtns = $('segSpeed').getElementsByTagName('button');
+for (var i = 0; i < segBtns.length; i++){
+  segBtns[i].onclick = function(){
+    for (var j = 0; j < segBtns.length; j++) segBtns[j].className = '';
+    this.className = 'on';
+    speed = parseFloat(this.getAttribute('data-s'));
+  };
+}
+document.addEventListener('keydown', function(e){
+  if (e.code === 'Space'){ e.preventDefault(); play(); }
+  else if (e.code === 'ArrowLeft'){ stop(); if (cur > 1){ cur--; render(); } }
+  else if (e.code === 'ArrowRight'){ stop(); if (cur < TOTAL){ cur++; render(); } }
+  else if (e.key === 'r' || e.key === 'R'){ stop(); cur = 1; render(); }
+  else if (e.key >= '1' && e.key <= '5'){
+    var idx = parseInt(e.key, 10) - 1;
+    if (idx < CASES.length && idx !== ci) buildCase(idx, false);
+  }
+});
+
+/* ================= 启动 ================= */
+/* 先给 verify.js 造快照（这一步会把页面状态切来切去），再复位到真正的初始实例 */
+window.__dbg = {
+  CODE: CODE,
+  CASES: CASES,
+  snapshots: CASES.map(function(c, i){
+    buildCase(i, false);
+    return { i: i, label: c.label, seq: c.seq, total: TOTAL, finalD: d,
+             steps: steps, root: parseTree(SEQ),
+             POS: POS, NAMES: NAMES, LINKS: LINKS };
+  })
+};
+
+var mCase = location.search.match(/case=(\d+)/);
+var startCase = mCase ? Math.min(CASES.length - 1, Math.max(0, parseInt(mCase[1], 10) - 1)) : 0;
+buildCase(startCase, false);
+
+var mStep = location.search.match(/step=(\d+)/);
+if (mStep){ cur = Math.min(TOTAL, Math.max(1, parseInt(mStep[1], 10))); render(); }
+</script>
+</body>
+</html>

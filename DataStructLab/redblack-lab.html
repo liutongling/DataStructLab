@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>红黑树交互实验室</title>
+<style>
+:root{
+  --bg:#f4f6fa; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0;
+  --brand:#4f46e5; --brand2:#6366f1; --soft:#eef2ff; --ok:#16a34a; --okbg:#f0fdf4;
+  --err:#dc2626; --errbg:#fef2f2; --warn:#d97706; --warnbg:#fffbeb;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+head,title{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;transition:.15s;white-space:nowrap}
+button:hover:not(:disabled){border-color:#a5b4fc;background:#f8faff}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+button.danger{color:var(--err);border-color:#fecaca}
+button.danger:hover:not(:disabled){background:var(--errbg);border-color:var(--err)}
+input,select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;outline:none}
+input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+input{width:158px}
+.app{height:100vh;display:grid;grid-template-columns:minmax(0,1fr) 306px;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:12px 14px 14px}
+
+/* 顶栏 */
+.topbar{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px 14px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto;min-width:0}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#be123c,#f43f5e);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;box-shadow:0 4px 10px rgba(190,18,60,.28)}
+.brand h1{font-size:16px;margin:0;letter-spacing:.2px}
+.brand p{margin:0;font-size:11.5px;color:var(--muted)}
+.top-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.top-actions button{padding:6px 10px}
+.seg{display:flex;background:#f1f5f9;border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 13px;border-radius:7px;font-size:12.5px;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--brand);font-weight:700;box-shadow:0 1px 4px rgba(15,23,42,.12)}
+.seg button:hover:not(.on){background:transparent;color:var(--ink)}
+.vr{width:1px;height:22px;background:var(--line);margin:0 3px}
+
+/* 画布 */
+.stage-wrap{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.stage-head{padding:9px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;flex:none}
+.stage-head .info{font-size:12.5px;color:var(--muted);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;background:var(--soft);color:var(--brand);font-weight:600;font-size:11.5px}
+.pill.bad{background:var(--errbg);color:var(--err)}
+.pill.good{background:var(--okbg);color:var(--ok)}
+.hint{font-size:11.5px;color:#94a3b8}
+#stage{flex:1;width:100%;min-height:0;display:block;cursor:grab;touch-action:none;background:
+  radial-gradient(circle at 1px 1px,#dfe5ee 1px,transparent 0) 0 0/22px 22px,#fcfdff}
+#stage.grabbing{cursor:grabbing}
+.banner{flex:none;margin:10px 14px 0;padding:10px 13px;border-radius:10px;background:var(--errbg);border:1px solid #fecaca;color:#b91c1c;font-size:12.5px;display:flex;gap:10px;align-items:flex-start}
+.banner.ok{background:var(--okbg);border-color:#bbf7d0;color:#15803d}
+.banner.hidden{display:none}
+.banner .bico{font-size:15px;line-height:1.2}
+.banner .bbody{flex:1;min-width:0}
+.banner b{font-weight:700}
+.banner ul{margin:7px 0 0;padding-left:18px;max-height:96px;overflow:auto}
+.banner li{margin:2px 0}
+.banner .btoggle{border:0;background:transparent;color:inherit;text-decoration:underline;padding:0 2px;font-size:12px}
+.banner .bclose{border:0;background:transparent;color:inherit;font-size:16px;padding:0 2px;line-height:1}
+
+/* 手动修复引导条 */
+.fixbar{flex:none;border-top:1px solid #fde68a;background:#fffcf3;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;animation:fbIn .18s ease-out}
+.fixbar.hidden{display:none}
+@keyframes fbIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.fb-h{font-weight:700;color:#b45309;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.fb-h .bstep{font-size:11px;font-weight:600;background:#fef3c7;color:#92400e;border-radius:12px;padding:2px 8px}
+.fb-tip{flex:1;min-width:260px;color:#92400e;font-size:11.5px;line-height:1.5}
+.fb-tip b{color:#b45309}
+.fb-sub{flex-basis:100%;color:#a16207;font-size:11px;border-top:1px dashed #fde68a;padding-top:5px}
+
+/* 右栏 */
+.side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px 13px;flex:none}
+.card h2{margin:0 0 10px;font-size:13px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.card h2 .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--okbg);color:var(--ok)}
+.card h2 .badge.bad{background:var(--errbg);color:var(--err)}
+.rule{display:flex;gap:9px;padding:6px 0;border-bottom:1px dashed #eef2f7;font-size:12px;align-items:flex-start}
+.rule:last-child{border-bottom:0}
+.rule .ic{flex:none;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;margin-top:1px;background:var(--okbg);color:var(--ok)}
+.rule.bad .ic{background:var(--errbg);color:var(--err)}
+.rule .rt{flex:1;min-width:0}
+.rule .rn{font-weight:600;color:var(--ink)}
+.rule.bad .rn{color:#b91c1c}
+.rule .rd{color:var(--muted);font-size:11.5px;margin-top:1px;word-break:break-all}
+.rule.bad .rd{color:#dc2626}
+.stepbox{font-size:12px;color:var(--muted);min-height:34px}
+.stepbox .big{font-size:13px;color:var(--ink);font-weight:600;margin-bottom:4px}
+.codebox{margin:10px 0 0;background:#f8fafc;border:1px solid var(--line);border-radius:9px;padding:7px 6px;font:11px/1.6 ui-monospace,Consolas,"Courier New",monospace;overflow:auto;max-height:160px;white-space:pre;color:#64748b;scrollbar-width:thin}
+.codebox .ln{display:block;padding:0 7px;border-radius:4px}
+.codebox .ln.on{background:#e0e7ff;color:#3730a3;font-weight:700}
+.codebox .ln .no{display:inline-block;width:30px;color:#a3aec2;user-select:none}
+.loglist{max-height:172px;overflow:auto;font-size:11.5px}
+.logrow{padding:5px 0;border-bottom:1px dashed #eef2f7;display:flex;gap:7px;color:var(--muted)}
+.logrow:last-child{border:0}
+.logrow .t{color:#a3aec2;flex:none;font-variant-numeric:tabular-nums}
+.logrow.e{color:#dc2626}.logrow.s{color:#15803d}.logrow.w{color:#b45309}
+
+/* 托盘 / 删除区 / 幽灵 */
+.tray{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:9px 13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tray-head{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
+.tray-title{font-size:12.5px;font-weight:700;white-space:nowrap}
+.tray-sub{font-size:11px;color:#a3aec2;white-space:nowrap}
+.tray-head input{width:158px;padding:5px 9px;font-size:12px}
+.colorcard{flex:none;height:34px;padding:0 12px;border-radius:8px;font:700 12.5px ui-monospace,Consolas,monospace;display:grid;place-items:center;cursor:grab;user-select:none;touch-action:none;transition:transform .12s;white-space:nowrap}
+.colorcard:hover{transform:translateY(-2px)}
+.colorcard:active{cursor:grabbing}
+.colorcard.red{background:#fee2e2;border:1.5px solid #f87171;color:#b91c1c}
+.colorcard.black{background:#334155;border:1.5px solid #0f172a;color:#fff}
+.tray-cards{display:flex;gap:6px;overflow-x:auto;padding:4px 2px;flex:1;min-width:0;scrollbar-width:thin}
+.keycard{flex:none;min-width:40px;height:36px;padding:0 10px;border-radius:8px;background:var(--soft);border:1.5px solid #c7d2fe;color:var(--brand);font:700 14px ui-monospace,Consolas,monospace;display:grid;place-items:center;cursor:grab;user-select:none;touch-action:none;transition:transform .12s,background .12s}
+.keycard:hover{background:#e0e7ff;border-color:var(--brand);transform:translateY(-2px)}
+.keycard:active{cursor:grabbing}
+.keycard.used{background:#f8fafc;border-color:#e2e8f0;color:#a3aec2}
+.tray-legend{flex-basis:100%;display:flex;gap:15px;flex-wrap:wrap;font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:7px}
+.tray-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lg{width:8px;height:8px;border-radius:3px;display:inline-block;flex:none}
+.lg.insert{background:var(--brand)}.lg.del{background:var(--err)}.lg.move{background:var(--warn)}.lg.ptr{background:#0891b2}
+.trash{position:absolute;right:16px;bottom:16px;width:136px;padding:9px 8px;border:2px dashed #fca5a5;border-radius:12px;background:#fff8f8;color:#dc2626;text-align:center;transition:background .15s,border-color .15s,transform .15s,box-shadow .15s;z-index:3;user-select:none}
+.trash .trash-ico{font-size:23px;font-weight:700;line-height:1}
+.trash .trash-txt{font-size:12px;font-weight:700;margin-top:2px;line-height:1.35}
+.trash small{display:block;font-weight:400;font-size:10.5px;color:#ef8a8a;margin-top:2px}
+.trash.hot{background:#fee2e2;border-color:var(--err);transform:scale(1.06);box-shadow:0 8px 22px rgba(220,38,38,.22)}
+/* 引导条出现时把删除区抬到它上方，避免浮层压住引导文字（JS 还会按实际高度精确定位） */
+.fixbar:not(.hidden) ~ #trash{bottom:150px}
+.ghost{position:fixed;left:0;top:0;z-index:999;pointer-events:none;transform:translate(16px,-52%);display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.ghost *{pointer-events:none}
+.ghost.hidden{display:none}
+.ghostVal{min-width:46px;height:40px;padding:0 11px;border-radius:9px;background:var(--brand);color:#fff;font:700 16px ui-monospace,Consolas,monospace;display:grid;place-items:center;box-shadow:0 8px 22px rgba(79,70,229,.42)}
+.ghostTip{background:#1e293b;color:#fff;font-size:11.5px;padding:5px 9px;border-radius:7px;white-space:nowrap;box-shadow:0 6px 16px rgba(15,23,42,.22)}
+.ghostTip.bad{background:var(--err)}
+
+/* SVG 树 */
+.lvline{stroke:#e2e8f0;stroke-width:1;stroke-dasharray:4 6}
+.lvtext{font:11px sans-serif;fill:#a3aec2;user-select:none}
+.edge{fill:none;stroke:#cbd5e1;stroke-width:1.8;transition:stroke .15s}
+.edge.hot{stroke:var(--brand2);stroke-width:2.6}
+.edge.red,.edge.red.hot{stroke:#dc2626;stroke-width:3.2}
+.rbnode{cursor:grab}
+.rbnode .rbring{fill:none;stroke:transparent;stroke-width:2}
+.rbnode .rbcircle{stroke-width:2;filter:drop-shadow(0 2px 3px rgba(15,23,42,.12));transition:stroke .15s}
+.rbnode.black .rbcircle{fill:#334155;stroke:#0f172a}
+.rbnode.red .rbcircle{fill:#fee2e2;stroke:#dc2626}
+.rbnode:hover .rbcircle{stroke:var(--brand2)}
+.rbnode.black .rbkey{fill:#fff}
+.rbnode.red .rbkey{fill:#991b1b}
+.rbnode .rbkey{font:700 15px ui-monospace,Consolas,"Courier New",monospace;pointer-events:none;user-select:none}
+.rbnode .rbtag{font:10px sans-serif;fill:#a3aec2;pointer-events:none;user-select:none}
+.rbnode .rbtag.bad{fill:#dc2626;font-weight:700}
+.rbnode .rblayer{font:9.5px sans-serif;fill:#a3aec2;pointer-events:none;user-select:none}
+.rbnode.err .rbring{stroke:var(--err);stroke-dasharray:3 3}
+.rbnode.sel .rbring{stroke:var(--brand);stroke-width:2.5}
+.rbnode.drop .rbcircle{stroke:var(--brand);stroke-width:3.5;fill:#eef2ff}
+.rbnode.dragging{cursor:grabbing}
+#stage.animating{cursor:progress}
+
+/* 旋转动画：速度控制、阶段浮层、圆弧轨迹 */
+.animctl{display:flex;align-items:center;gap:7px;flex:none;font-size:11.5px;color:var(--muted)}
+.animctl label{white-space:nowrap;color:#64748b;font-weight:600}
+.animctl input[type=range]{width:88px;height:4px;padding:0;border:0;background:#e2e8f0;accent-color:var(--brand);cursor:grab}
+.animctl .sp{font:700 11px ui-monospace,Consolas,monospace;color:var(--brand);min-width:30px;text-align:right}
+.animctl button{padding:4px 9px;font-size:11.5px}
+.rothud{position:absolute;left:50%;top:52px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:9px;
+  background:rgba(255,255,255,.97);border:1px solid #c7d2fe;border-radius:10px;padding:7px 12px 9px;
+  box-shadow:0 8px 24px rgba(79,70,229,.20);font-size:11.5px;pointer-events:none;min-width:370px;max-width:min(650px,92%)}
+.rothud.hidden{display:none}
+.rh-stage{font-weight:700;color:var(--brand);white-space:nowrap}
+.rh-desc{color:#475569;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rh-line{font:700 11px ui-monospace,Consolas,monospace;background:#eef2ff;color:#4338ca;border-radius:5px;padding:2px 7px;white-space:nowrap}
+.rh-track{position:absolute;left:10px;right:10px;bottom:3px;height:3px;background:#eef2ff;border-radius:3px;overflow:hidden}
+.rh-track i{display:block;height:100%;width:0;background:var(--brand);border-radius:3px}
+.rottrail{fill:none;stroke:#f59e0b;stroke-width:3.4;stroke-linecap:round}
+.rottrail.p{stroke:#94a3b8;stroke-width:2.4;opacity:.8}
+.rottrail.ghost{stroke:#cbd5e1;stroke-width:1.6;stroke-dasharray:4 6;opacity:.95}
+.rotpivot{fill:none;stroke:#f59e0b;stroke-width:1.5;stroke-dasharray:3 4;opacity:.75}
+.rbnode.focus .rbring{stroke:#f59e0b;stroke-width:2.6;stroke-dasharray:none}
+.rbnode.focus .rbcircle{stroke:#f59e0b;stroke-width:3.4}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="logo">R</span><div><h1>红黑树交互实验室</h1><p>纯拖拽操作 · 违规只报错 · 旋转慢速动画 · 实时规则校验</p></div></div>
+    <div class="top-actions">
+      <div class="seg" id="policySeg" title="违反红黑树性质时，是否给出手动修复的分步引导">
+        <button data-policy="manual" class="on">违规手动修复</button>
+        <button data-policy="error">仅报错</button>
+      </div>
+      <span class="vr"></span>
+      <button id="undoBtn" title="Ctrl+Z">撤销</button>
+      <button id="redoBtn" title="Ctrl+Shift+Z">重做</button>
+      <button id="layoutBtn">自动布局</button>
+      <button id="recoverBtn" class="danger" title="回到上一次合法的树">恢复合法</button>
+      <button id="resetBtn">示例树</button>
+      <button id="randBtn">随机生成</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <div class="stage-head">
+      <div class="info">
+        <span class="pill" id="kindPill">红黑树 BST</span>
+        <span id="treeInfo">7 个结点 · 3 层</span>
+        <span id="validPill" class="pill good">✓ 合法红黑树</span>
+      </div>
+      <span class="hint">卡片→结点插入 · 颜色卡片→结点染色 · 子结点→父结点旋转 · 结点→删除区删除</span>
+      <div class="animctl" title="旋转动画只放慢画面，树的结构与颜色仍然由这一次拖拽决定">
+        <label for="speedRange">旋转速度</label>
+        <input type="range" id="speedRange" min="800" max="3600" step="200" value="1800" aria-label="旋转动画时长">
+        <span class="sp" id="speedVal">1.8s</span>
+        <button id="replayBtn" title="重播上一次旋转动画（不会再次改动树结构）" disabled>重播旋转</button>
+      </div>
+    </div>
+    <div id="banner" class="banner hidden"></div>
+    <svg id="stage"><defs><marker id="rotArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="#f59e0b"/></marker></defs><g id="levelG"></g><g id="viewport"><g id="edgeG"></g><g id="fxG"></g><g id="nodeG"></g></g></svg>
+    <div id="rotHud" class="rothud hidden">
+      <span class="rh-stage" id="rotStage"></span>
+      <span class="rh-desc" id="rotDesc"></span>
+      <span class="rh-line" id="rotLine"></span>
+      <div class="rh-track"><i id="rotBar"></i></div>
+    </div>
+    <div id="fixBar" class="fixbar hidden">
+      <div class="fb-h">⚙ 手动修复 <span class="bstep" id="fixCount">0 处违规</span></div>
+      <div class="fb-tip" id="fixTip"></div>
+      <div class="fb-sub" id="fixSub"></div>
+    </div>
+    <div id="trash" class="trash" title="把结点拖到这里删除">
+      <div class="trash-ico">×</div>
+      <div class="trash-txt">删除区<small>拖结点 / 卡片到这里</small></div>
+    </div>
+  </main>
+
+  <aside class="side">
+    <section class="card">
+      <h2>红黑树性质检查 <span class="badge" id="ruleBadge">5 / 5</span></h2>
+      <div id="ruleList"></div>
+    </section>
+    <section class="card">
+      <h2>当前步骤 <span id="codeTag" style="font-size:11px;color:#94a3b8;font-weight:400"></span></h2>
+      <div class="stepbox" id="stepBox"></div>
+      <pre class="codebox" id="codeBox"></pre>
+    </section>
+    <section class="card" style="flex:1;min-height:110px;display:flex;flex-direction:column">
+      <h2>操作记录</h2>
+      <div class="loglist" id="logList"></div>
+    </section>
+  </aside>
+
+  <footer class="tray">
+    <div class="tray-head">
+      <span class="tray-title">染色卡片</span>
+      <div class="colorcard red" data-color="R" title="拖到结点上＝把它染成红色">● 红</div>
+      <div class="colorcard black" data-color="B" title="拖到结点上＝把它染成黑色">● 黑</div>
+      <span class="vr"></span>
+      <span class="tray-sub" id="paletteCount"></span>
+      <input id="newCardInput" placeholder="输入键值，回车加卡片" autocomplete="off">
+    </div>
+    <div class="tray-cards" id="paletteCards"></div>
+    <div class="tray-legend">
+      <span><i class="lg insert"></i><b>键值卡片 → 结点左半 / 右半</b>＝插入为左 / 右孩子（新结点一律红色，插完只报错不修复）</span>
+      <span><i class="lg ptr"></i><b>●红 / ●黑 → 结点</b>＝手动变色（一次手势只改一个结点颜色）</span>
+      <span><i class="lg move"></i><b>子结点 → 它的父结点</b>＝旋转（左孩子＝右旋，右孩子＝左旋；<b>慢速圆弧动画</b>分 4 步演示，可拖动速度滑块 / 重播）</span>
+      <span><i class="lg del"></i><b>结点 → 删除区</b>＝按 BST 删除该键（双孩子用中序后继顶替），删除后只报错</span>
+      <span style="color:#a3aec2;margin-left:auto">NIL 叶一律视为黑色并计入黑高；每个结点下方显示左右路径黑高</span>
+    </div>
+  </footer>
+</div>
+<div id="ghost" class="ghost hidden"><div class="ghostVal" id="ghostVal"></div><div class="ghostTip" id="ghostTip"></div></div>
+
+<script>
+/* ============================================================
+   红黑树交互实验室 —— 单文件、零依赖、纯拖拽
+   平台绝不自动修复：插入/删除/变色/旋转后只做规则校验与报错，
+   剩下的每一步（染色、旋转、根变黑）都由用户拖拽完成。
+   ============================================================ */
+'use strict';
+
+const R=21, XGAP=76, LEVEL_H=98, TOP=68, LEFT=100;
+let UID=1;
+const $=(s)=>document.querySelector(s);
+const esc=(s)=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const S={
+  root:null, policy:'manual', sel:null,
+  scale:1, pan:{x:0,y:0},
+  hist:[], future:[], lastValid:null,
+  issues:[], ruleStates:[], errNodes:new Set(),
+  log:[], bannerOpen:false, palette:[],
+  anim:null, lastRot:null, rotSpeed:1800
+};
+function newNode(key,color){ return {id:UID++,key,color:color||'R',left:null,right:null,fx:null,fy:null}; }
+function isRed(n){ return !!n&&n.color==='R'; }
+function cloneTree(n){
+  if(!n)return null;
+  return {id:n.id,key:n.key,color:n.color,
+          left:cloneTree(n.left),right:cloneTree(n.right),fx:n.fx,fy:n.fy};
+}
+function walkAll(n,fn,depth,par,side){
+  if(!n||(depth||0)>40)return;
+  fn(n,depth||0,par||null,side||'');
+  walkAll(n.left,fn,(depth||0)+1,n,'L');
+  walkAll(n.right,fn,(depth||0)+1,n,'R');
+}
+function collectKeys(n){const a=[];walkAll(n,x=>a.push(x.key));return a;}
+function nodeCount(n){let c=0;walkAll(n,()=>c++);return c;}
+function findNode(n,id){let r=null;walkAll(n,x=>{if(x.id===id)r=x;});return r;}
+function findParent(n,id){
+  let par=null,side='';
+  walkAll(n,(x,d,p,s)=>{if(x.id===id){par=p;side=s;}});
+  return {par,side};
+}
+function nodeLabel(n){return !n?'[空]':`[${n.key}${n.color==='R'?'红':'黑'}]`;}
+function inOrder(n){const a=[];(function f(x){if(!x)return;f(x.left);a.push(x.key);f(x.right);})(n);return a;}
+function minNode(n){while(n&&n.left)n=n.left;return n;}
+
+/* ---------------- 规则校验（红黑树 5 条性质 + BST） ---------------- */
+const RULE_DEFS=[
+  {id:'R1',name:'结点颜色',okText:()=>'每个结点非红即黑，外部 NIL 叶一律视为黑色'},
+  {id:'R2',name:'根为黑色',okText:()=>'根结点是黑色'},
+  {id:'R3',name:'无连续红边',okText:()=>'红结点的两个孩子都必须是黑色'},
+  {id:'R4',name:'黑高一致',okText:()=>'任一结点到所有 NIL 叶的黑结点数相同'},
+  {id:'R5',name:'搜索树性质',okText:()=>'左 < 根 < 右，且关键字互不重复'}
+];
+function validate(root){
+  const bad={};RULE_DEFS.forEach(r=>bad[r.id]=[]);
+  const errNodes=new Set();
+  const push=(rid,msg,ids)=>{bad[rid].push(msg);(ids||[]).forEach(i=>errNodes.add(i));};
+  if(!root)return {issues:[],ruleStates:RULE_DEFS.map(r=>({...r,bad:[],ok:true})),errNodes};
+  const seen=new Set(),keys=[];
+  walkAll(root,(n)=>{
+    keys.push(n.key);
+    if(n.color!=='R'&&n.color!=='B')push('R1',`结点 ${n.key} 的颜色值非法：${n.color}`,[n.id]);
+    if(seen.has(n.id))push('R5',`结点 ${n.key} 被重复引用，结构出现环`,[n.id]);
+    seen.add(n.id);
+    if(n.color==='R'){
+      if(isRed(n.left))push('R3',`红结点 ${n.key} 的左孩子 ${n.left.key} 也是红色（连续红边）`,[n.id,n.left.id]);
+      if(isRed(n.right))push('R3',`红结点 ${n.key} 的右孩子 ${n.right.key} 也是红色（连续红边）`,[n.id,n.right.id]);
+    }
+  });
+  if(root.color!=='B')push('R2',`根结点 ${root.key} 是红色，红黑树要求根为黑色`,[root.id]);
+  const dup=[...new Set(keys.filter((k,i)=>keys.indexOf(k)!==i))];
+  if(dup.length)push('R5',`关键字重复：${dup.join('、')}`,[]);
+  (function chk(n,lo,hi,d){
+    if(!n||d>40)return;
+    if(!(n.key>lo&&n.key<hi))
+      push('R5',`键 ${n.key} 不在区间 (${lo===-Infinity?'-∞':lo}, ${hi===Infinity?'+∞':hi}) 内，破坏二叉搜索树性质`,[n.id]);
+    chk(n.left,lo,n.key,d+1);chk(n.right,n.key,hi,d+1);
+  })(root,-Infinity,Infinity,0);
+  /* 黑高：null 孩子（NIL 叶）算 1 个黑结点；左右不等即违反性质 5 */
+  (function bh(n,d){
+    if(!n||d>40)return 1;
+    const l=bh(n.left,d+1),r=bh(n.right,d+1);
+    n._bhL=l;n._bhR=r;
+    if(l!==r)push('R4',`结点 ${n.key} 到左右 NIL 叶的黑高不等：左 ${l} / 右 ${r}`,[n.id]);
+    return Math.max(l,r)+(n.color==='B'?1:0);
+  })(root,0);
+  const issues=[];
+  RULE_DEFS.forEach(r=>bad[r.id].forEach(msg=>issues.push({rule:r.id,name:r.name,msg})));
+  return {issues,ruleStates:RULE_DEFS.map(r=>({...r,bad:bad[r.id],ok:!bad[r.id].length})),errNodes};
+}
+
+/* ---------------- 伪代码（手动修复指引，行号联动） ---------------- */
+const CODE_FIX=
+`L01  rbFix(x)                  // 手动修复入口
+L02  while 存在违规:            // 平台只报错
+L03    p = 红色父结点
+L04    if 叔红: 父叔染黑, 祖父染红
+L05    else if 内侧: 先旋转一次
+L06    else: 变色 + 对祖父旋转
+L07  root.color = BLACK        // 根必须为黑
+L08  return 合法红黑树`;
+
+/* 旋转动画的伪代码：动画四个阶段与行号一一对应 */
+const CODE_ROT=
+`L01  rotate(x)           // 只改结构
+L02    p = x.parent      // 父结点
+L03    g = p.parent      // 祖父
+L04    mid = x.inner     // 内侧子树
+L05    detach(x,p,mid)   // 断旧连线
+L06    swing(x,p)        // 沿弧线转
+L07    rehang(mid,p,x,g) // 重新挂接
+L08    return x          // 中序/颜色不变`;
+
+/* ---------------- 示例树 / 随机生成（LLRB 插入，仅用于生成合法初始树） ---------------- */
+function sampleTree(){
+  UID=1;
+  const n=(k,c,l,r)=>{const x=newNode(k,c);x.left=l||null;x.right=r||null;return x;};
+  const root=n(10,'B');
+  root.left=n(5,'R',n(2,'B'),n(7,'B'));
+  root.right=n(15,'B',n(12,'R'),n(20,'R'));
+  return root;
+}
+function rotL(h){const x=h.right;h.right=x.left;x.left=h;x.color=h.color;h.color='R';return x;}
+function rotR(h){const x=h.left;h.left=x.right;x.right=h;x.color=h.color;h.color='R';return x;}
+function flipC(h){
+  h.color=h.color==='R'?'B':'R';
+  if(h.left)h.left.color=h.left.color==='R'?'B':'R';
+  if(h.right)h.right.color=h.right.color==='R'?'B':'R';
+}
+function llrbInsert(n,key){
+  if(!n)return newNode(key,'R');
+  if(key<n.key)n.left=llrbInsert(n.left,key);
+  else if(key>n.key)n.right=llrbInsert(n.right,key);
+  else return n;
+  if(isRed(n.right)&&!isRed(n.left))n=rotL(n);
+  if(isRed(n.left)&&isRed(n.left.left))n=rotR(n);
+  if(isRed(n.left)&&isRed(n.right))flipC(n);
+  return n;
+}
+function resetSample(silent){
+  stopHist();pushHist('重置为示例树');
+  S.root=sampleTree();S.sel=null;S.pan={x:0,y:0};S.scale=1;
+  refresh();fitView();
+  if(!silent)logMsg('已载入合法的 7 结点红黑树示例','s');
+}
+function randomTree(){
+  pushHist('随机生成');
+  const all=[];for(let v=1;v<=60;v++)all.push(v);
+  for(let i=all.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[all[i],all[j]]=[all[j],all[i]];}
+  const ks=all.slice(0,15);
+  S.root=null;UID=1;
+  ks.forEach(k=>{S.root=llrbInsert(S.root,k);});
+  if(S.root)S.root.color='B';
+  S.sel=null;S.pan={x:0,y:0};S.scale=1;
+  refresh();fitView();
+  logMsg(`随机插入 ${ks.length} 个键，生成一棵合法红黑树（仅用于准备初始树，之后的操作仍需手动修复）`,'s');
+}
+function stopHist(){/* 保留扩展点：当前无回放状态机 */}
+
+/* ---------------- 布局 ---------------- */
+function computeLayout(tree){
+  if(!tree)return;
+  let i=0,maxD=0;
+  (function mid(n,d){
+    if(!n)return;
+    mid(n.left,d+1);
+    n._x=LEFT+i++*XGAP;n._y=TOP+d*LEVEL_H;n._depth=d;
+    maxD=Math.max(maxD,d);
+    mid(n.right,d+1);
+  })(tree,0);
+  S._maxD=maxD;S._cols=i;
+}
+function nx(n){return n.fx===null||n.fx===undefined?n._x:n.fx;}
+function ny(n){return n.fy===null||n.fy===undefined?n._y:n.fy;}
+
+/* ---------------- 绘制 ---------------- */
+function buildLevels(tree){
+  if(!tree)return '';
+  let s='';
+  for(let d=0;d<=S._maxD;d++){
+    const y=S.pan.y+(TOP+d*LEVEL_H)*S.scale;
+    s+=`<line class="lvline" x1="16" y1="${y}" x2="58" y2="${y}"/>`;
+    s+=`<text class="lvtext" x="16" y="${y-8}" text-anchor="start">第 ${d} 层</text>`;
+  }
+  return s;
+}
+function buildEdges(tree){
+  let s='';
+  walkAll(tree,n=>{
+    ['left','right'].forEach(k=>{
+      const c=n[k];if(!c)return;
+      const hot=(S.sel===n.id||S.sel===c.id)?' hot':'';
+      const red=(n.color==='R'&&c.color==='R')?' red':'';
+      s+=`<path class="edge${red}${hot}" d="M ${nx(n)} ${ny(n)+R} L ${nx(c)} ${ny(c)-R}"/>`;
+    });
+  });
+  return s;
+}
+function buildNodes(tree,focus){
+  const F=new Set(focus||[]);
+  let s='';
+  walkAll(tree,(n,d)=>{
+    const x=nx(n),y=ny(n);
+    const cls=['rbnode',n.color==='R'?'red':'black'];
+    if(S.errNodes.has(n.id))cls.push('err');
+    if(S.sel===n.id)cls.push('sel');
+    if(F.has(n.id))cls.push('focus');
+    const bl=n._bhL===undefined?0:n._bhL,br=n._bhR===undefined?0:n._bhR;
+    const selfB=n.color==='B'?1:0;
+    const blv=bl+selfB,brv=br+selfB;      /* 从本结点（含自身）到 NIL 叶的黑高 */
+    const bhTxt=(blv===brv)?`bh ${blv}`:`bh ${blv}/${brv}`;
+    s+=`<g class="${cls.join(' ')}" data-id="${n.id}" transform="translate(${x},${y})">`;
+    s+=`<circle class="rbring" r="${R+6}"/>`;
+    s+=`<circle class="rbcircle" r="${R}"/>`;
+    s+=`<text class="rbkey" y="5.5" text-anchor="middle">${esc(n.key)}</text>`;
+    s+=`<text class="rbtag${blv===brv?'':' bad'}" y="${R+15}" text-anchor="middle">${bhTxt}</text>`;
+    s+=`<text class="rblayer" x="${-R-5}" y="${-R-5}" text-anchor="end">${n.color==='R'?'红':'黑'} · 第${d}层</text>`;
+    s+=`</g>`;
+  });
+  return s;
+}
+function draw(displayTree,focus){
+  const tree=displayTree===undefined?S.root:displayTree;
+  if(!tree){$('#nodeG').innerHTML='';$('#edgeG').innerHTML='';$('#fxG').innerHTML='';$('#levelG').innerHTML='';return;}
+  computeLayout(tree);
+  validate(tree);            /* 顺带把每个结点的左右黑高标注出来 */
+  $('#levelG').innerHTML=buildLevels(tree);
+  $('#edgeG').innerHTML=buildEdges(tree);
+  $('#fxG').innerHTML='';    /* 每帧重画：轨迹层由旋转动画单独填充 */
+  $('#nodeG').innerHTML=buildNodes(tree,focus);
+  $('#viewport').setAttribute('transform',`translate(${S.pan.x},${S.pan.y}) scale(${S.scale})`);
+}
+/* pos：可选的 id→{x,y} 落点表；动画里用来预测「旋转完成后」的取景，避免结束时突然跳一下 */
+function fitParams(tree,pos){
+  const r=$('#stage').getBoundingClientRect();
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  walkAll(tree,n=>{
+    const q=pos?(pos.get(n.id)||{x:nx(n),y:ny(n)}):{x:nx(n),y:ny(n)};
+    minX=Math.min(minX,q.x-R-30);maxX=Math.max(maxX,q.x+R+30);
+    minY=Math.min(minY,q.y-R-20);maxY=Math.max(maxY,q.y+R+30);
+  });
+  if(!isFinite(minX))return {scale:S.scale,pan:{x:S.pan.x,y:S.pan.y}};
+  const w=maxX-minX+60,h=maxY-minY+60;
+  const scale=Math.min(1.2,Math.max(.38,Math.min((r.width-40)/w,(r.height-40)/h)));
+  return {scale,pan:{x:r.width/2-((minX+maxX)/2)*scale,y:r.height/2-((minY+maxY)/2)*scale}};
+}
+function outsideView(tree,pos,pan,scale){
+  const r=$('#stage').getBoundingClientRect();let out=false;
+  walkAll(tree,n=>{
+    const q=pos.get(n.id);if(!q)return;
+    const x=r.left+pan.x+q.x*scale,y=r.top+pan.y+q.y*scale;
+    if(x<r.left+34||x>r.right-34||y<r.top+34||y>r.bottom-34)out=true;
+  });
+  return out;
+}
+function fitView(){
+  if(!S.root)return;
+  computeLayout(S.root);
+  const f=fitParams(S.root,null);
+  S.scale=f.scale;S.pan={x:f.pan.x,y:f.pan.y};
+  draw();
+}
+
+/* ---------------- 面板 ---------------- */
+function logMsg(text,kind){
+  const d=new Date(),t=[d.getHours(),d.getMinutes(),d.getSeconds()].map(v=>String(v).padStart(2,'0')).join(':');
+  S.log.unshift({t,text,kind:kind||''});
+  if(S.log.length>60)S.log.pop();
+  $('#logList').innerHTML=S.log.map(l=>`<div class="logrow ${l.kind}"><span class="t">${l.t}</span><span>${esc(l.text)}</span></div>`).join('');
+}
+function showBanner(type,title,list){
+  S.bannerType=type;
+  const b=$('#banner');
+  b.className='banner'+(type==='ok'?' ok':'');
+  const items=list||[];
+  let html=`<span class="bico">${type==='ok'?'✓':'⚠'}</span><div class="bbody"><b>${esc(title)}</b>`;
+  if(items.length>1){
+    html+=` <button class="btoggle" id="bToggle">${S.bannerOpen?'收起':'展开全部 '+items.length+' 条'}</button>`;
+    if(S.bannerOpen)html+=`<ul>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  }
+  html+=`</div><button class="bclose" id="bClose">×</button>`;
+  b.innerHTML=html;
+  const tg=$('#bToggle');
+  if(tg)tg.onclick=()=>{S.bannerOpen=!S.bannerOpen;showBanner(type,title,list);};
+  $('#bClose').onclick=()=>b.classList.add('hidden');
+}
+function hideBanner(){$('#banner').classList.add('hidden');S.bannerOpen=false;}
+function renderCode(code,line){
+  const box=$('#codeBox');
+  if(!code){box.innerHTML='<span style="color:#b6c0d0">（出现违规时，这里会高亮对应的修复伪代码行）</span>';return;}
+  box.innerHTML=code.split('\n').map(l=>{
+    const no=l.trim().split(' ')[0];
+    return `<span class="ln${no===line?' on':''}"><span class="no">${no}</span>${esc(l.slice(l.indexOf(' ')+1))}</span>`;
+  }).join('');
+  const on=box.querySelector('.ln.on');
+  if(on){
+    const saved=[];let p=box.parentElement;
+    while(p&&p!==document.body){saved.push([p,p.scrollTop]);p=p.parentElement;}
+    on.scrollIntoView({block:'nearest'});
+    saved.forEach(([el,v])=>{el.scrollTop=v;});
+  }
+}
+/* 根据当前违规给出「建议但不执行」的分步修复清单 */
+function diagnose(v){
+  const steps=[],lines=[];
+  const r3=v.issues.filter(x=>x.rule==='R3');
+  const r4=v.issues.filter(x=>x.rule==='R4');
+  const r5=v.issues.filter(x=>x.rule==='R5');
+  const r2=v.issues.find(x=>x.rule==='R2');
+  if(r3.length){
+    let p=null,c=null;
+    walkAll(S.root,n=>{
+      if(p)return;
+      if(n.color==='R'&&isRed(n.left)){p=n;c=n.left;}
+      else if(n.color==='R'&&isRed(n.right)){p=n;c=n.right;}
+    });
+    if(p){
+      const g=findParent(S.root,p.id).par;
+      const uncle=g?(p===g.left?g.right:g.left):null;
+      if(uncle&&uncle.color==='R'){
+        steps.push(`① 叔结点 ${uncle.key} 也是红色（情况一）：把「● 黑」分别拖到父 ${p.key} 与叔 ${uncle.key} 上，再把「● 红」拖到祖父 ${g?g.key:'-'} 上（L04）`);
+        steps.push(`② 冲突上移到祖父：继续检查它与它的父结点，直到没有连续红边（L02）`);
+        lines.push('L04');
+      }else{
+        const inner=!!g&&((p===g.left&&c===p.right)||(p===g.right&&c===p.left));
+        let k=1;
+        if(inner){steps.push(`① 内侧孩子（情况二）：把 ${c.key} 拖到父结点 ${p.key} 上做一次旋转，转成外侧（L05）`);lines.push('L05');k=2;}
+        steps.push(`${k===1?'①':'②'} 把「● 黑」拖到 ${p.key} 上、「● 红」拖到祖父 ${g?g.key:'-'} 上（L06）`);
+        steps.push(`${k===1?'②':'③'} 把 ${c.key} 拖到祖父 ${g?g.key:'-'} 上做旋转，让黑结点上位（L06）`);
+        lines.push('L06');
+      }
+    }
+  }
+  if(r4.length)steps.push(`黑高不等（${r4[0].msg}）：删除后的典型问题，需要靠旋转 + 变色把黑结点重新分摊；记住一次旋转只改结构、不改颜色`);
+  if(r5.length)steps.push(`搜索树性质被破坏（${r5[0].msg}）：把错的键拖到删除区，或把子结点拖到父结点上用旋转调整中序顺序`);
+  if(r2)steps.push(`把「● 黑」卡片拖到根结点 ${S.root?S.root.key:''} 上（L07）`);
+  if(!steps.length)steps.push('当前没有可识别的违规');
+  const line=lines[0]||(r2?'L07':(r4.length?'L02':'L08'));
+  return {steps,line};
+}
+function fixGuide(v){
+  const d=diagnose(v);
+  $('#fixBar').classList.remove('hidden');
+  $('#fixCount').textContent=`${v.issues.length} 处违规`;
+  $('#fixTip').innerHTML=`<b>当前建议：</b>${esc(d.steps[0])}`;
+  $('#fixSub').textContent='每一步都要你自己拖：●红 / ●黑 卡片 → 结点＝染色；子结点 → 它的父结点＝旋转（有慢速动画与行号联动）；结点 → 删除区＝删除。平台不会自动修复，也不会替你改颜色。';
+  $('#stepBox').innerHTML=`<div class="big">手动修复 · 伪代码 ${d.line}</div>`+
+    `<div style="font-size:11.5px;line-height:1.75;color:#64748b">`+
+    d.steps.map((s,i)=>`<div>○ ${i+1}. ${esc(s)}</div>`).join('')+
+    `</div><div style="margin-top:6px;color:#b45309;font-size:11.5px">建议只是提示，不会被执行；做完后看左侧 5 条性质是否全部变绿。</div>`;
+  $('#codeTag').textContent=`手动修复 · ${d.line}`;
+  renderCode(CODE_FIX,d.line);
+}
+function refresh(){
+  const v=validate(S.root);
+  S.issues=v.issues;S.ruleStates=v.ruleStates;S.errNodes=v.errNodes;
+  const ok=v.issues.length===0;
+  if(ok&&S.root)S.lastValid=cloneTree(S.root);
+  $('#ruleList').innerHTML=v.ruleStates.map(r=>
+    `<div class="rule${r.ok?'':' bad'}"><span class="ic">${r.ok?'✓':'✕'}</span><div class="rt">`+
+    `<div class="rn">${r.id} · ${r.name}</div><div class="rd">${esc(r.ok?r.okText():r.bad[0])}</div></div></div>`).join('');
+  const pass=v.ruleStates.filter(r=>r.ok).length;
+  const badge=$('#ruleBadge');
+  badge.textContent=`${pass} / ${v.ruleStates.length}`;
+  badge.className='badge'+(ok?'':' bad');
+  const vp=$('#validPill');
+  vp.textContent=ok?'✓ 合法红黑树':`✕ ${v.issues.length} 处违规`;
+  vp.className='pill '+(ok?'good':'bad');
+  let maxD=0;walkAll(S.root,(n,d)=>{maxD=Math.max(maxD,d);});
+  $('#treeInfo').textContent=`${nodeCount(S.root)} 个结点 · ${S.root?maxD+1:0} 层`;
+  if(ok){hideBanner();$('#fixBar').classList.add('hidden');}
+  else{
+    showBanner('err',`检测到 ${v.issues.length} 处违反红黑树性质：${v.issues[0].msg}。平台只报错、不自动修复：请用「●红 / ●黑」卡片拖到结点上染色，或把子结点拖到它的父结点上做旋转。`,
+      v.issues.map(i=>`[${i.rule}] ${i.msg}`));
+  }
+  if(S.policy==='manual'&&!ok)fixGuide(v);
+  else{
+    $('#fixBar').classList.add('hidden');
+    if(!ok&&S.policy==='error'){
+      $('#stepBox').innerHTML='<div class="big">仅报错模式</div>平台只标出违规结点，不给出修复建议。切回「违规手动修复」可看到分步引导与伪代码行号。';
+      $('#codeTag').textContent='自由编辑 · 仅报错';
+      renderCode(CODE_FIX,'L02');
+    }
+  }
+  renderPalette();
+  placeTrash();
+  $('#undoBtn').disabled=S.hist.length===0;
+  $('#redoBtn').disabled=S.future.length===0;
+}
+/* 引导条高度随文字换行变化，按实测高度把删除区抬到它上面 */
+function placeTrash(){
+  const fb=$('#fixBar'),tr=$('#trash');
+  if(fb.classList.contains('hidden')){tr.style.bottom='';return;}
+  const wrap=$('.stage-wrap').getBoundingClientRect(),r=fb.getBoundingClientRect();
+  tr.style.bottom=(wrap.bottom-r.top+8)+'px';
+}
+
+/* ---------------- 历史 ---------------- */
+function pushHist(label){
+  S.hist.push({root:cloneTree(S.root),sel:S.sel,label});
+  if(S.hist.length>80)S.hist.shift();
+  S.future=[];
+}
+function undo(){
+  if(S.anim)return;
+  if(!S.hist.length)return;
+  S.future.push({root:cloneTree(S.root),sel:S.sel});
+  const h=S.hist.pop();
+  S.root=h.root;S.sel=h.sel;
+  refresh();draw();logMsg('撤销：'+h.label,'w');
+}
+function redo(){
+  if(S.anim)return;
+  if(!S.future.length)return;
+  S.hist.push({root:cloneTree(S.root),sel:S.sel,label:'重做'});
+  const h=S.future.pop();
+  S.root=h.root;S.sel=h.sel;
+  refresh();draw();logMsg('重做','w');
+}
+
+/* ---------------- 键值托盘 ---------------- */
+function parseKeys(str){
+  const parts=String(str||'').split(/[,，\s]+/).filter(Boolean);
+  if(!parts.length)return {err:'请先输入要加入托盘的键值'};
+  const ks=[];
+  for(const p of parts){
+    if(!/^-?\d+$/.test(p))return {err:`「${p}」不是整数键值`};
+    const v=Number(p);
+    if(v<-999||v>999)return {err:`键值 ${v} 超出范围（-999 ~ 999）`};
+    ks.push(v);
+  }
+  return {ks};
+}
+function defaultPalette(){
+  const used=new Set(collectKeys(S.root));
+  const a=[];for(let v=1;v<=99&&a.length<30;v++)if(!used.has(v))a.push(v);
+  return a;
+}
+function renderPalette(){
+  const used=new Set(collectKeys(S.root));
+  if(!S.palette.length)S.palette=defaultPalette();
+  let avail=S.palette.filter(v=>!used.has(v)).length;
+  if(avail<8)for(let v=1;v<=99&&avail<16;v++)if(!used.has(v)&&!S.palette.includes(v)){S.palette.push(v);avail++;}
+  $('#paletteCards').innerHTML=S.palette.map(v=>
+    `<div class="keycard${used.has(v)?' used':''}" data-v="${v}" title="拖到结点的左半 / 右半＝插入为左 / 右孩子">${v}</div>`).join('');
+  $('#paletteCount').textContent=`${S.palette.length} 张键值卡片`;
+}
+function addPaletteCards(str){
+  const p=parseKeys(str);
+  if(p.err){showBanner('err',p.err,[]);return;}
+  p.ks.forEach(v=>{if(!S.palette.includes(v))S.palette.unshift(v);});
+  renderPalette();logMsg(`托盘新增卡片 ${p.ks.join('、')}`);
+}
+/* 结构变化后：只有当某个结点跑出可视区才重新适配视图，不打扰用户自己做的平移/缩放 */
+function ensureVisible(){
+  if(!S.root)return;
+  const r=$('#stage').getBoundingClientRect();
+  let outside=false;
+  walkAll(S.root,n=>{
+    const x=r.left+S.pan.x+nx(n)*S.scale, y=r.top+S.pan.y+ny(n)*S.scale;
+    if(x<r.left+34||x>r.right-34||y<r.top+34||y>r.bottom-34)outside=true;
+  });
+  if(outside)fitView();
+}
+function refreshAfterTreeChange(fitTree){refresh();draw();if(fitTree)ensureVisible();}
+
+/* ---------------- 树编辑：每一步都是一次独立手势，系统不替用户修复 ---------------- */
+function insertRoot(v){
+  pushHist('新建根 '+v);
+  S.root=newNode(v,'R');S.sel=S.root.id;
+  logMsg(`空树：把 ${v} 拖进画布，新建根结点（默认红色，需自己把「● 黑」拖上去）`,'w');
+  refreshAfterTreeChange(true);
+}
+function insertAsChild(parentId,side,v){
+  const p=findNode(S.root,parentId);
+  if(!p){showBanner('err','没有找到目标结点，请重新拖一次',[]);return false;}
+  const existing=side==='L'?p.left:p.right;
+  if(existing){
+    showBanner('err',`结点 ${p.key} 的${side==='L'?'左':'右'}孩子位置已被 ${existing.key} 占用。请先把那棵子树拖到删除区，或把子结点拖到 ${p.key} 上做旋转腾出位置`,[]);
+    return false;
+  }
+  pushHist(`插入 ${v} 为 ${p.key} 的${side==='L'?'左':'右'}孩子`);
+  const n=newNode(v,'R');
+  if(side==='L')p.left=n;else p.right=n;
+  S.sel=n.id;
+  const orderOK=side==='L'?v<p.key:v>p.key;
+  logMsg(`把 ${v} 拖到 ${p.key} 的${side==='L'?'左':'右'}半：新建红色结点；平台不自动修复${orderOK?'':`（注意：${v} 落在这里会破坏搜索树性质，左侧规则会报错）`}`,'s');
+  refreshAfterTreeChange(true);
+  return true;
+}
+function recolor(id,color){
+  const n=findNode(S.root,id);
+  if(!n){showBanner('err','没有找到目标结点，请重新拖一次',[]);return false;}
+  if(n.color===color){
+    showBanner('err',`结点 ${n.key} 已经是${color==='R'?'红':'黑'}色，这次拖拽没有改动`,[]);return false;
+  }
+  pushHist(`把 ${n.key} 染成${color==='R'?'红':'黑'}色`);
+  const before=n.color;
+  n.color=color;S.sel=n.id;
+  logMsg(`把「●${color==='R'?'红':'黑'}」拖到结点 ${n.key} 上：${before==='R'?'红':'黑'} → ${color==='R'?'红':'黑'}（一次手势只改一个结点颜色）`,'s');
+  refreshAfterTreeChange();
+  return true;
+}
+/* 左旋/右旋：只改结构，绝不改颜色 */
+function rotateLeft(p){
+  const x=p.right;if(!x)return false;
+  const {par,side}=findParent(S.root,p.id);
+  p.right=x.left;x.left=p;
+  if(!par)S.root=x;else if(side==='L')par.left=x;else par.right=x;
+  S.sel=x.id;
+  return true;
+}
+function rotateRight(p){
+  const x=p.left;if(!x)return false;
+  const {par,side}=findParent(S.root,p.id);
+  p.left=x.right;x.right=p;
+  if(!par)S.root=x;else if(side==='L')par.left=x;else par.right=x;
+  S.sel=x.id;
+  return true;
+}
+function rotateByDrag(childId,targetId){
+  if(S.anim)return false;
+  const c=findNode(S.root,childId),t=findNode(S.root,targetId);
+  if(!c||!t)return false;
+  const {par}=findParent(S.root,childId);
+  if(!par){showBanner('err',`结点 ${c.key} 是根，没有父结点，不能旋转。请把某个子结点拖到它的父结点上来做旋转`,[]);return false;}
+  if(par.id!==targetId){
+    showBanner('err',`${t.key} 不是 ${c.key} 的父结点（${c.key} 的父是 ${par.key}）。旋转的手势是：把子结点拖到它自己的父结点上`,[]);
+    return false;
+  }
+  const left=par.left===c;
+  const oldTree=cloneTree(S.root);          /* 旋转前的结构，动画前半段用来画旧连线 */
+  pushHist(`${left?'右旋':'左旋'} ${par.key}`);
+  const ok=left?rotateRight(par):rotateLeft(par);
+  if(!ok)return false;
+  const rot=captureRotation(oldTree,c.id,par.id,left);
+  S.lastRot=cloneRot(rot);
+  logMsg(`把 ${c.key} 拖到父结点 ${par.key} 上：${left?'右旋':'左旋'}已生效，正在用慢速动画演示这一步（结构已改，颜色与中序不变）`,'s');
+  playRotation(rot);
+  return true;
+}
+
+/* ============================================================
+   旋转动画
+   设计要点：结构在拖完的那一刻就已经生效（自检/撤销/校验都同步）；
+   动画只在两棵「克隆树」上插值坐标，不会污染 S.root 的结点对象。
+   x（子）与 p（父）绕二者中点走圆弧，其余结点直线过渡；
+   旧连线淡出 → 新连线淡入，四个阶段各自高亮对应的伪代码行。
+   ============================================================ */
+const ROT_STAGES=[
+  {at:0,   no:'①',name:'确认旋转支点',line:'L02',text:i=>`提起子结点 ${i.ck}；父结点 ${i.pk} 是支点，祖父 ${i.gk} 保持不动`},
+  {at:.22, no:'②',name:'断开旧连线', line:'L05',text:i=>`${i.mid?`中间子树 ${i.midk} 即将改挂`:'本例没有中间子树'}；${i.ck}—${i.pk} 的旧连线淡出`},
+  {at:.46, no:'③',name:'沿弧线转过去',line:'L06',text:i=>`${i.ck} 绕支点上浮、${i.pk} 下沉（橙＝${i.ck}，灰＝${i.pk}）；颜色不变`},
+  {at:.74, no:'④',name:'重新挂接落位',line:'L07',text:i=>`${i.mid?`把 ${i.midk} 挂到 ${i.pk} 的内侧；`:''}${i.ck} 挂到祖父 ${i.gk}，中序顺序不变`}
+];
+function rotStage(t,info){
+  let s=ROT_STAGES[0];
+  for(const x of ROT_STAGES)if(t>=x.at)s=x;
+  return {no:s.no,name:s.name,line:s.line,text:s.text(info)};
+}
+function captureRotation(oldTree,childId,parId,left){
+  const newTree=cloneTree(S.root);
+  computeLayout(oldTree);computeLayout(newTree);
+  const oldMap=new Map(),newMap=new Map(),cur=new Map();
+  walkAll(oldTree,n=>oldMap.set(n.id,n));
+  walkAll(newTree,n=>newMap.set(n.id,n));
+  walkAll(S.root,n=>cur.set(n.id,n));
+  const from=new Map(),to=new Map(),off=new Map(),hadFx=new Set();
+  oldMap.forEach((n,id)=>{
+    const c=cur.get(id);
+    const has=c&&c.fx!==null&&c.fx!==undefined&&c.fy!==null&&c.fy!==undefined;
+    if(has)hadFx.add(id);
+    const dx=has?c.fx-n._x:0,dy=has?c.fy-n._y:0;
+    off.set(id,{dx,dy});
+    from.set(id,{x:n._x+dx,y:n._y+dy});
+    const m=newMap.get(id);
+    to.set(id,{x:(m?m._x:n._x)+dx,y:(m?m._y:n._y)+dy});
+  });
+  const c0=oldMap.get(childId),p0=oldMap.get(parId);
+  const mid=left?(c0?c0.right:null):(c0?c0.left:null);
+  const gp=findParent(oldTree,parId).par;
+  const A=from.get(childId)||{x:0,y:0},B=from.get(parId)||{x:0,y:0};
+  return {
+    oldTree,newTree,childId,parId,midId:mid?mid.id:null,left,from,to,off,hadFx,
+    ctr:{x:(A.x+B.x)/2,y:(A.y+B.y)/2},
+    info:{ck:c0?c0.key:'?',pk:p0?p0.key:'?',gk:gp?gp.key:'根（无祖父）',
+          mid:!!mid,midk:mid?mid.key:'',dir:left?'右旋':'左旋'}
+  };
+}
+function cloneRot(r){
+  const cp=m=>new Map([...m].map(([k,v])=>[k,{...v}]));
+  return {...r,oldTree:cloneTree(r.oldTree),newTree:cloneTree(r.newTree),
+    from:cp(r.from),to:cp(r.to),off:cp(r.off),hadFx:new Set(r.hadFx),
+    ctr:{...r.ctr},info:{...r.info}};
+}
+function normAng(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;}
+function arcInfo(A,B,C){
+  const v0={x:A.x-C.x,y:A.y-C.y},v1={x:B.x-C.x,y:B.y-C.y};
+  const span=Math.hypot(B.x-A.x,B.y-A.y);
+  return {a0:Math.atan2(v0.y,v0.x),da:normAng(Math.atan2(v1.y,v1.x)-Math.atan2(v0.y,v0.x)),
+          r0:Math.hypot(v0.x,v0.y),r1:Math.hypot(v1.x,v1.y),
+          bulge:Math.max(22,Math.min(56,span*.42))};  /* 中途向外鼓一点，让「绕转」看得见 */
+}
+function arcPos(ai,u,C){
+  const a=ai.a0+ai.da*u;
+  const r=ai.r0+(ai.r1-ai.r0)*u+ai.bulge*Math.sin(Math.PI*u);
+  return {x:C.x+Math.cos(a)*r,y:C.y+Math.sin(a)*r};
+}
+function arcPath(ai,C){
+  let s='';
+  for(let i=0;i<=28;i++){const q=arcPos(ai,i/28,C);s+=(i?' L ':'M ')+q.x.toFixed(1)+' '+q.y.toFixed(1);}
+  return s;
+}
+const easeRot=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function nowMs(){return Date.now();}      /* 统一时间轴：rAF 与定时器兜底共用 */
+function setBusy(b){
+  ['layoutBtn','recoverBtn','resetBtn','randBtn'].forEach(id=>{$('#'+id).disabled=b;});
+  $('#undoBtn').disabled=b||S.hist.length===0;
+  $('#redoBtn').disabled=b||S.future.length===0;
+  document.querySelectorAll('#policySeg button').forEach(x=>{x.disabled=b;});
+}
+function renderRotFrame(A,t){
+  const u=easeRot(t);
+  const aiC=arcInfo(A.from.get(A.childId),A.to.get(A.childId),A.ctr);
+  const aiP=arcInfo(A.from.get(A.parId),  A.to.get(A.parId),  A.ctr);
+  const pos=new Map();
+  A.from.forEach((f,id)=>{
+    let q;
+    if(id===A.childId)q=arcPos(aiC,u,A.ctr);
+    else if(id===A.parId)q=arcPos(aiP,u,A.ctr);
+    else{const g=A.to.get(id);q={x:f.x+(g.x-f.x)*u,y:f.y+(g.y-f.y)*u};}
+    pos.set(id,q);
+  });
+  /* 两棵克隆树都写好当前帧坐标，前半段画旧结构、后半段画新结构 */
+  walkAll(A.oldTree,n=>{const q=pos.get(n.id);if(q){n.fx=q.x;n.fy=q.y;}});
+  walkAll(A.newTree,n=>{const q=pos.get(n.id);if(q){n.fx=q.x;n.fy=q.y;}});
+  S.pan={x:A.pan0.x+(A.pan1.x-A.pan0.x)*u,y:A.pan0.y+(A.pan1.y-A.pan0.y)*u};
+  S.scale=A.scale0+(A.scale1-A.scale0)*u;
+  const focus=[A.childId,A.parId];
+  if(t>=.46&&A.midId)focus.push(A.midId);
+  draw(t<.5?A.oldTree:A.newTree,focus);
+  let op=1;
+  if(t>=.40&&t<.50)op=1-.75*((t-.40)/.10);
+  else if(t>=.50&&t<.60)op=.25+.75*((t-.50)/.10);
+  $('#edgeG').style.opacity=String(op);
+  const qc=pos.get(A.childId);
+  const pathP=arcPath(aiP,A.ctr),pathC=arcPath(aiC,A.ctr),dash=(100*(1-u)).toFixed(1);
+  /* 轨迹层放在边之上、结点之下：线条不压住结点，也不会被边的淡入淡出影响 */
+  $('#fxG').innerHTML =
+    `<g class="rotfx" pointer-events="none">`+
+    `<path class="rottrail ghost" d="${pathP}"/>`+
+    `<path class="rottrail ghost" d="${pathC}"/>`+
+    `<circle class="rotpivot" cx="${A.ctr.x}" cy="${A.ctr.y}" r="6"/>`+
+    `<path class="rottrail p" d="${pathP}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${dash}"/>`+
+    `<path class="rottrail" d="${pathC}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${dash}" marker-end="url(#rotArrow)"/>`+
+    `<circle class="rotpivot" cx="${qc.x}" cy="${qc.y}" r="${R+11}"/>`+
+    `</g>`;
+  const st=rotStage(t,A.info);
+  $('#rotStage').textContent=`${st.no} ${st.name}`;
+  $('#rotDesc').textContent=st.text;
+  $('#rotLine').textContent=`${A.info.dir} · ${st.line}`;
+  $('#rotBar').style.width=(t*100).toFixed(1)+'%';
+  const key=st.no+st.line;
+  if(key!==A.lastKey){
+    A.lastKey=key;
+    $('#stepBox').innerHTML=`<div class="big">${A.info.dir}动画 · ${st.no} ${st.name} <span style="color:#6366f1">${st.line}</span></div>`+
+      `<div style="font-size:11.5px;line-height:1.7;color:#64748b">${esc(st.text)}<br>`+
+      `子结点 <b>${A.info.ck}</b> 与父结点 <b>${A.info.pk}</b> 沿弧线交换层级，`+
+      `<b>结构已在松手时生效，动画只把这一步慢慢演一遍</b>。可拖动「旋转速度」调节快慢，或点「重播旋转」重看。</div>`;
+    $('#codeTag').textContent=`旋转动画 · ${st.line}`;
+    renderCode(CODE_ROT,st.line);
+  }
+}
+function playRotation(rot,opts){
+  if(S.anim)finishRotation();
+  const o=opts||{};
+  const A={...rot,pan0:{x:S.pan.x,y:S.pan.y},scale0:S.scale,
+    pan1:{x:S.pan.x,y:S.pan.y},scale1:S.scale,
+    dur:S.rotSpeed,start:0,lastKey:'',lastTick:0,replay:!!o.replay,raf:0,timer:0};
+  /* 若旋转后会有结点跑出画布，视图在动画期间一起平滑推过去，结束不再突然 fitView */
+  if(outsideView(A.newTree,A.to,A.pan0,A.scale0)){
+    const f=fitParams(A.newTree,A.to);
+    A.pan1={x:f.pan.x,y:f.pan.y};A.scale1=f.scale;
+  }
+  S.anim=A;
+  /* 报错条 / 引导条保持原样：隐藏它们会让画布变高、整棵树在动画开头瞬间上移。
+     阶段浮层直接贴到画布顶部，位置不受这两条影响。 */
+  const wrap=$('.stage-wrap').getBoundingClientRect(),stage=$('#stage').getBoundingClientRect();
+  $('#rotHud').style.top=(stage.top-wrap.top+10)+'px';
+  $('#rotHud').classList.remove('hidden');
+  $('#stage').classList.add('animating');
+  $('#replayBtn').textContent='跳过动画';$('#replayBtn').disabled=false;
+  setBusy(true);
+  renderRotFrame(A,0);
+  A.start=nowMs();A.lastTick=A.start;
+  if(typeof requestAnimationFrame==='function')A.raf=requestAnimationFrame(()=>rotTick(A));
+  /* 看门狗：后台标签页 / 无头浏览器可能不派发 rAF，用定时器把动画继续推完 */
+  A.timer=setInterval(()=>{
+    if(S.anim!==A)return;
+    if(nowMs()-A.lastTick>25)rotTick(A);
+  },30);
+}
+function rotTick(A){
+  if(S.anim!==A)return;
+  A.lastTick=nowMs();
+  const t=Math.min(1,Math.max(0,(A.lastTick-A.start)/A.dur));
+  renderRotFrame(A,t);
+  if(t<1){if(typeof requestAnimationFrame==='function')A.raf=requestAnimationFrame(()=>rotTick(A));}
+  else finishRotation();
+}
+function finishRotation(){
+  const A=S.anim;if(!A)return;
+  if(A.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(A.raf);
+  if(A.timer)clearInterval(A.timer);
+  S.anim=null;
+  if(!A.replay){   /* 手拖过位置的结点跟到新落点，其它结点交回自动布局，避免结束时跳一下 */
+    walkAll(S.root,n=>{
+      const q=A.to.get(n.id);
+      if(A.hadFx.has(n.id)&&q){n.fx=q.x;n.fy=q.y;}
+      else{n.fx=null;n.fy=null;}
+    });
+  }
+  S.pan={x:A.pan1.x,y:A.pan1.y};S.scale=A.scale1;
+  $('#edgeG').style.opacity='1';
+  $('#rotHud').classList.add('hidden');
+  $('#stage').classList.remove('animating');
+  $('#replayBtn').textContent='重播旋转';$('#replayBtn').disabled=false;
+  refresh();draw();setBusy(false);
+  if(!A.replay)logMsg(`${A.info.dir}动画结束：${A.info.ck} 已上位、${A.info.pk} 下沉；中序顺序与所有结点颜色都没变，点「重播旋转」可重看`,'s');
+  else logMsg('已重播上一次旋转动画（树结构没有再次改动）');
+}
+function removeLeafish(id){
+  const n=findNode(S.root,id);if(!n)return;
+  const {par,side}=findParent(S.root,id);
+  const c=n.left||n.right||null;
+  if(!par)S.root=c;else if(side==='L')par.left=c;else par.right=c;
+}
+function deleteNode(id){
+  const n=findNode(S.root,id);
+  if(!n){showBanner('err','没有找到要删除的结点',[]);return false;}
+  pushHist(`删除键 ${n.key}`);
+  const k=n.key,hadTwo=!!(n.left&&n.right);
+  if(hadTwo){
+    const s=minNode(n.right);
+    n.key=s.key;                 /* 用中序后继顶替，颜色留在原结点上 */
+    removeLeafish(s.id);
+  }else removeLeafish(id);
+  S.sel=null;
+  logMsg(`把结点 ${k} 拖进删除区：按 BST 删除${hadTwo?'（两个孩子，用中序后继顶替，原结点颜色保留）':''}；删除后只报错，黑高/红黑冲突都需要你自己用旋转 + 变色修复`,'w');
+  refreshAfterTreeChange(true);
+  return true;
+}
+function clearTree(){
+  pushHist('清空整棵树');
+  S.root=null;S.sel=null;S.palette=defaultPalette();
+  refresh();draw();logMsg('已清空：把键值卡片拖到画布中央即可新建根结点','w');
+}
+
+/* ---------------- 落点分发 ---------------- */
+function applyDrop(d,t){
+  if(S.anim)return;                       /* 动画播放中不接收新的编辑手势 */
+  if(d.kind==='palette'&&t.type==='trash'){
+    S.palette=S.palette.filter(v=>v!==d.v);renderPalette();logMsg(`托盘移除卡片 ${d.v}`);return;
+  }
+  if(t.type==='palette'||t.type==='none')return;   /* 拖回托盘 / 拖出界面 ＝ 取消 */
+  if(d.kind==='color'){
+    if(t.type==='trash'){logMsg('染色卡片是常驻工具，拖到删除区不会移除');return;}
+    if(t.type==='node'){recolor(t.id,d.color);return;}
+    showBanner('err','请把「●红 / ●黑」卡片拖到具体结点上才能染色',[]);return;
+  }
+  if(d.kind==='palette'){
+    if(t.type==='node'){insertAsChild(t.id,t.side,d.v);return;}
+    if(t.type==='canvas'&&!S.root){insertRoot(d.v);return;}
+    if(t.type==='trash'){S.palette=S.palette.filter(v=>v!==d.v);renderPalette();logMsg(`托盘移除卡片 ${d.v}`);return;}
+    showBanner('err',`要把 ${d.v} 插入红黑树，请把卡片拖到某个结点的左半 / 右半（空树时拖到画布中央）`,[]);return;
+  }
+  if(d.kind==='node'){
+    if(t.type==='trash'){deleteNode(d.id);return;}
+    if(t.type==='node'&&t.id!==d.id){rotateByDrag(d.id,t.id);return;}
+    const n=findNode(S.root,d.id);
+    if(n){logMsg(`移动了结点 ${nodeLabel(n)} 的显示位置（不改变树结构）`);draw();}
+  }
+}
+
+/* ---------------- 纯拖拽交互 ---------------- */
+let DRAG=null,panning=null;
+function subtreeNodes(n){const a=[];walkAll(n,x=>a.push(x));return a;}
+function hitTest(x,y){
+  const el=document.elementFromPoint(x,y);
+  if(!el)return {type:'none'};
+  if(el.closest('#trash'))return {type:'trash'};
+  if(el.closest('.tray'))return {type:'palette'};
+  const node=el.closest('.rbnode');
+  if(node&&node.closest('#nodeG')){
+    /* 用圆心而不是整个 <g> 的包围盒判定左右：包围盒还包含左侧的层标签，会把中点带偏 */
+    const c=node.querySelector('.rbcircle')||node;
+    const r=c.getBoundingClientRect();
+    return {type:'node',id:Number(node.dataset.id),side:x<r.left+r.width/2?'L':'R'};
+  }
+  if(el.closest('#stage'))return {type:'canvas'};
+  return {type:'none'};
+}
+function ghostLabel(d){
+  if(d.kind==='palette')return String(d.v);
+  if(d.kind==='color')return d.color==='R'?'● 红':'● 黑';
+  const n=findNode(S.root,d.id);
+  return n?String(n.key):'[空]';
+}
+function showGhost(text){$('#ghostVal').textContent=text;$('#ghost').classList.remove('hidden');}
+function moveGhost(x,y){const g=$('#ghost');g.style.left=x+'px';g.style.top=y+'px';}
+function hideGhost(){$('#ghost').classList.add('hidden');}
+function clearDropTargets(){
+  document.querySelectorAll('.rbnode.drop').forEach(x=>x.classList.remove('drop'));
+  $('#trash').classList.remove('hot');
+}
+function paintDropTarget(d,t){
+  clearDropTargets();
+  const tip=$('#ghostTip');
+  let text='',bad=false;
+  if(d.kind==='color'){
+    if(t.type==='node'){
+      const n=findNode(S.root,t.id);
+      const el=document.querySelector(`#nodeG .rbnode[data-id="${t.id}"]`);
+      if(el)el.classList.add('drop');
+      text=`松手把 ${n?n.key:'?'} 染成${d.color==='R'?'红':'黑'}色（手动变色，只改这一个结点）`;
+    }else if(t.type==='trash'){$('#trash').classList.add('hot');text='染色卡片是常驻工具，不会被删除';}
+    else{text='请拖到某个结点上＝染色';bad=true;}
+  }else if(d.kind==='palette'){
+    if(t.type==='node'){
+      const n=findNode(S.root,t.id);
+      const el=document.querySelector(`#nodeG .rbnode[data-id="${t.id}"]`);
+      if(el)el.classList.add('drop');
+      const occupied=t.side==='L'?(n&&n.left):(n&&n.right);
+      bad=!!occupied;
+      text=occupied
+        ?`${n.key} 的${t.side==='L'?'左':'右'}孩子位置已经被 ${occupied.key} 占用，松手会被拒绝`
+        :`松手把 ${d.v} 作为 ${n?n.key:'?'} 的${t.side==='L'?'左':'右'}孩子插入（新结点为红色，之后只报错不修复）`;
+    }else if(t.type==='canvas'&&!S.root){text=`松手新建根结点 [${d.v}]（默认红色，需自己染黑）`;}
+    else if(t.type==='trash'){$('#trash').classList.add('hot');text='松手移除这张卡片';}
+    else{text='请拖到结点的左半 / 右半';bad=true;}
+  }else if(d.kind==='node'){
+    const n=findNode(S.root,d.id);
+    if(t.type==='trash'){
+      $('#trash').classList.add('hot');
+      text=`松手按 BST 删除键 ${n?n.key:'?'}（删除后只报错，需自己修复黑高）`;
+    }else if(t.type==='node'&&t.id!==d.id){
+      const par=n?findParent(S.root,d.id).par:null;
+      const good=!!par&&par.id===t.id;
+      if(good){
+        const el=document.querySelector(`#nodeG .rbnode[data-id="${t.id}"]`);
+        if(el)el.classList.add('drop');
+        text=`松手${par.left===n?'右旋':'左旋'}：把 ${n.key} 拖到父结点 ${par.key} 上，${n.key} 上位；只改结构、不改颜色`;
+      }else{
+        bad=true;
+        text=par?`${n.key} 的父结点是 ${par.key}，请拖到它上面做旋转`:`${n.key} 是根，没有父结点，不能旋转`;
+      }
+    }else if(t.type==='canvas'){text='松手只调整这个结点的显示位置，树结构不变';}
+    else{text='结点 → 父结点＝旋转 · 删除区＝删除';bad=true;}
+  }
+  tip.textContent=text;tip.classList.toggle('bad',bad);
+}
+function beginDrag(kind,data,e){
+  DRAG={kind,...data,sx:e.clientX,sy:e.clientY,moved:false,target:{type:'none'}};
+  e.preventDefault();
+  window.addEventListener('pointermove',onDragMove);
+  window.addEventListener('pointerup',onDragUp,{once:true});
+}
+function beginPan(e){
+  e.preventDefault();
+  panning={cx:e.clientX,cy:e.clientY,px:S.pan.x,py:S.pan.y};
+  $('#stage').classList.add('grabbing');
+  window.addEventListener('pointermove',onPan);
+  window.addEventListener('pointerup',onPanUp,{once:true});
+}
+document.addEventListener('pointerdown',(e)=>{
+  if(S.anim||e.button!==0)return;         /* 旋转动画期间画布与卡片都暂时锁定 */
+  const cc=e.target.closest('.colorcard');
+  if(cc){beginDrag('color',{color:cc.dataset.color},e);return;}
+  const card=e.target.closest('.keycard');
+  if(card){beginDrag('palette',{v:Number(card.dataset.v)},e);return;}
+  const nodeEl=e.target.closest('.rbnode');
+  if(nodeEl&&nodeEl.closest('#nodeG')){
+    const id=Number(nodeEl.dataset.id);
+    if(findNode(S.root,id))beginDrag('node',{id},e);
+    return;
+  }
+  if(e.target.closest('#stage')){beginPan(e);return;}
+});
+function onDragMove(e){
+  if(!DRAG)return;
+  const d=DRAG;
+  if(!d.moved&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<4)return;
+  if(!d.moved){d.moved=true;showGhost(ghostLabel(d));}
+  moveGhost(e.clientX,e.clientY);
+  const t=hitTest(e.clientX,e.clientY);
+  d.target=t;
+  paintDropTarget(d,t);
+}
+function onDragUp(e){
+  const d=DRAG;DRAG=null;
+  window.removeEventListener('pointermove',onDragMove);
+  hideGhost();clearDropTargets();
+  if(!d)return;
+  if(!d.moved){if(d.kind==='node'){S.sel=d.id;draw();}return;}
+  const t=hitTest(e.clientX,e.clientY);
+  applyDrop(d,t.type==='none'?d.target:t);
+}
+function onPan(e){
+  if(!panning)return;
+  S.pan.x=panning.px+(e.clientX-panning.cx);
+  S.pan.y=panning.py+(e.clientY-panning.cy);
+  $('#viewport').setAttribute('transform',`translate(${S.pan.x},${S.pan.y}) scale(${S.scale})`);
+  $('#levelG').innerHTML=buildLevels(S.root);
+}
+function onPanUp(){window.removeEventListener('pointermove',onPan);panning=null;$('#stage').classList.remove('grabbing');}
+$('#stage').addEventListener('wheel',(e)=>{
+  if(S.anim)return;
+  e.preventDefault();
+  const r=$('#stage').getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top,old=S.scale;
+  S.scale=Math.max(.3,Math.min(2.2,old*(e.deltaY<0?1.1:.9)));
+  S.pan.x=mx-(mx-S.pan.x)*(S.scale/old);
+  S.pan.y=my-(my-S.pan.y)*(S.scale/old);
+  $('#viewport').setAttribute('transform',`translate(${S.pan.x},${S.pan.y}) scale(${S.scale})`);
+  $('#levelG').innerHTML=buildLevels(S.root);
+},{passive:false});
+
+/* ---------------- 辅助按钮（只管配置，不参与树的编辑） ---------------- */
+$('#policySeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  S.policy=b.dataset.policy;
+  document.querySelectorAll('#policySeg button').forEach(x=>x.classList.toggle('on',x.dataset.policy===S.policy));
+  refresh();
+  logMsg(`违规策略：${S.policy==='manual'?'只报错 + 给出分步手动修复引导（不执行）':'只标红报错，不给引导'}`,'w');
+  if(S.issues.length===0){
+    $('#stepBox').innerHTML=S.policy==='manual'
+      ?'<div class="big">手动修复模式</div>当前树合法。试着把一张键值卡片拖到某个红色结点旁边制造连续红边，平台只会报错，接下来的染色与旋转都要你自己拖。'
+      :'<div class="big">仅报错模式</div>当前树合法。出现违规时只标红违规结点，不给修复建议。';
+    renderCode(CODE_FIX,'L02');
+  }
+});
+$('#undoBtn').onclick=undo;
+$('#redoBtn').onclick=redo;
+$('#layoutBtn').onclick=()=>{if(S.anim)return;walkAll(S.root,n=>{n.fx=null;n.fy=null;});fitView();logMsg('恢复自动布局');};
+$('#recoverBtn').onclick=()=>{
+  if(S.anim)return;
+  if(!S.lastValid){showBanner('err','还没有记录到合法的树',[]);return;}
+  pushHist('恢复合法状态');S.root=cloneTree(S.lastValid);S.sel=null;
+  refresh();draw();logMsg('已恢复到上一次合法的红黑树','s');
+};
+$('#resetBtn').onclick=()=>{if(!S.anim)resetSample(false);};
+$('#randBtn').onclick=()=>{if(!S.anim)randomTree();};
+/* 旋转动画控件：只调播放速度 / 重播，不参与树的编辑 */
+$('#speedRange').addEventListener('input',e=>{
+  S.rotSpeed=Number(e.target.value);
+  $('#speedVal').textContent=(S.rotSpeed/1000).toFixed(1)+'s';
+  const A=S.anim;                       /* 播放中拖动滑块：按当前进度换时长，不跳帧 */
+  if(A){
+    const now=nowMs();
+    const t=(now-A.start)/A.dur;
+    A.dur=S.rotSpeed;A.start=now-t*A.dur;
+  }
+});
+$('#replayBtn').onclick=()=>{
+  if(S.anim){finishRotation();return;} /* 播放中＝跳过动画 */
+  if(!S.lastRot)return;
+  playRotation(cloneRot(S.lastRot),{replay:true});
+};
+$('#newCardInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.value.trim()){addPaletteCards(e.target.value.trim());e.target.value='';}
+});
+document.addEventListener('keydown',(e)=>{
+  if(S.anim)return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
+});
+window.addEventListener('resize',()=>{if(S.root&&!S.anim)draw();});
+
+/* ---------------- 启动 ---------------- */
+function init(){
+  S.root=sampleTree();
+  S.palette=defaultPalette();
+  S.lastValid=cloneTree(S.root);
+  renderCode(CODE_FIX,'L02');
+  $('#stepBox').innerHTML='<div class="big">纯拖拽 · 红黑树手动修复</div>把<b>键值卡片</b>拖到结点左半 / 右半＝插入（新结点红色）；把<b>●红 / ●黑</b>拖到结点上＝变色；把<b>子结点拖到它自己的父结点</b>＝旋转（左孩＝右旋，右孩＝左旋）：松手后结构立即生效，但画面会用<b>慢速圆弧动画</b>按「提起 → 断旧连线 → 沿弧线转 → 重新挂接」4 步慢慢演一遍，每步联动右侧伪代码行号，可调节速度或重播；结点拖到删除区＝删除。<br><b>平台只校验、只报错，绝不自动修复</b>：连续红边、红根、黑高不等都要你一步步拖到合规。结点下方的 <b>bh</b> 是到 NIL 叶的黑高（NIL 计 1），左右不等会标红。';
+  refresh();draw();
+  requestAnimationFrame(fitView);
+  logMsg('载入合法红黑树示例，5 条性质全部通过','s');
+}
+init();
+
+/* ---------------- 自检（供无头浏览器 / DOM 桩调用） ---------------- */
+function selfCheck(){
+  const out=[];
+  const chk=(name,cond,extra)=>out.push((cond?'PASS ':'FAIL ')+name+(extra?' :: '+extra:''));
+  const snap={root:S.root,policy:S.policy,sel:S.sel,hist:S.hist.slice(),future:S.future.slice(),
+              log:S.log.slice(),lastValid:S.lastValid,palette:S.palette.slice(),banner:S.bannerOpen,
+              anim:S.anim,lastRot:S.lastRot,pan:{...S.pan},scale:S.scale};
+  /* 规则检测能力 */
+  chk('示例树合法',validate(sampleTree()).issues.length===0,validate(sampleTree()).issues.map(x=>x.msg).join('；'));
+  let t=sampleTree();t.color='R';
+  chk('根为红可检出',validate(t).issues.some(x=>x.rule==='R2'));
+  t=sampleTree();t.left.left.color='R';
+  chk('连续红边可检出',validate(t).issues.some(x=>x.rule==='R3'));
+  t=sampleTree();t.left.left.right=newNode(6,'B');
+  chk('黑高不等可检出',validate(t).issues.some(x=>x.rule==='R4'));
+  t=sampleTree();t.left.left.key=99;
+  chk('BST 违规可检出',validate(t).issues.some(x=>x.rule==='R5'));
+  t=sampleTree();t.right.left.key=t.left.left.key;
+  chk('重复键可检出',validate(t).issues.some(x=>x.rule==='R5'));
+  t=sampleTree();t.left.left.color='X';
+  chk('非法颜色可检出',validate(t).issues.some(x=>x.rule==='R1'));
+  /* LLRB 生成器产出的树必须合法（多组随机序列） */
+  for(let seed=1;seed<=6;seed++){
+    let r=null;UID=1;
+    for(let i=1;i<=30;i++){const k=((i*seed*7)%97)+1;r=llrbInsert(r,k);}
+    if(r)r.color='B';
+    const v=validate(r);
+    chk(`随机序列${seed} 生成合法树`,v.issues.length===0,v.issues.slice(0,2).map(x=>x.msg).join('；'));
+    chk(`随机序列${seed} 中序有序`,inOrder(r).every((k,i,a)=>i===0||a[i-1]<=k));
+  }
+  /* 纯手动：插入只报错、不修复 */
+  S.policy='manual';
+  S.root=sampleTree();S.sel=null;
+  const before=nodeCount(S.root);
+  const beforeMap=new Map();walkAll(S.root,n=>beforeMap.set(n.id,n.color));
+  const leafR=S.root.right.left;              /* 12红叶子，叔结点 20红 */
+  insertAsChild(leafR.id,'L',11);
+  chk('插入后不自动修复（仍有连续红边）',validate(S.root).issues.some(x=>x.rule==='R3'));
+  chk('插入后结点数+1',nodeCount(S.root)===before+1);
+  chk('插入后新结点是红色',!!leafR.left&&leafR.left.color==='R');
+  chk('插入没有偷偷改任何旧结点颜色',[...beforeMap].every(([id,c])=>{const n=findNode(S.root,id);return !!n&&n.color===c;}));
+  chk('插入被占用位置会被拒绝',insertAsChild(leafR.id,'L',0)===false&&nodeCount(S.root)===before+1);
+  /* 变色：一次手势只改一个结点 */
+  const oldColor=S.root.color;
+  recolor(S.root.id,'R');
+  chk('染色只改目标结点',S.root.color==='R'&&leafR.color==='R');
+  recolor(S.root.id,'B');
+  chk('染色可逆',S.root.color===oldColor);
+  /* 旋转：只改结构、不改颜色，中序顺序不变 */
+  S.root=sampleTree();
+  const seq0=inOrder(S.root),colors0=collectColors(S.root);
+  const child=S.root.right;        /* 15黑，是根 10 的右孩子 */
+  rotateByDrag(child.id,S.root.id);
+  chk('右孩子拖到父结点＝左旋',S.root.key===15&&S.root.left.key===10,nodeLabel(S.root));
+  chk('旋转不改变中序顺序',JSON.stringify(inOrder(S.root))===JSON.stringify(seq0));
+  chk('旋转不改任何结点颜色',colors0.slice().sort().join()===collectColors(S.root).slice().sort().join());
+  chk('拖到非父结点被拒绝',rotateByDrag(S.root.left.left.id,child.id)===false);
+  /* 旋转动画：结构同步生效，画面分阶段慢慢转；轨迹必须是圆弧 */
+  const rot=S.lastRot;
+  chk('旋转生成可重播的动画快照',!!rot&&!!rot.oldTree&&!!rot.newTree);
+  chk('快照含旋转前后两套坐标',!!rot&&rot.from.size===7&&rot.to.size===7);
+  chk('动画中子结点上浮、父结点下沉',!!rot&&
+    rot.to.get(rot.childId).y<rot.from.get(rot.childId).y&&
+    rot.to.get(rot.parId).y>rot.from.get(rot.parId).y);
+  const ai=rot?arcInfo(rot.from.get(rot.childId),rot.to.get(rot.childId),rot.ctr):null;
+  chk('两个支点走的是圆弧不是直线',!!ai&&Math.abs(ai.da)>.3);
+  if(ai){
+    const q=arcPos(ai,.5,rot.ctr),f=rot.from.get(rot.childId),g=rot.to.get(rot.childId);
+    chk('圆弧中点明显偏离直线中点',Math.hypot(q.x-(f.x+g.x)/2,q.y-(f.y+g.y)/2)>8);
+  }else chk('圆弧中点明显偏离直线中点',false);
+  chk('动画分 4 阶段且行号齐全',ROT_STAGES.length===4&&ROT_STAGES.every(s=>/^L0[2567]$/.test(s.line)));
+  chk('阶段文案联动伪代码行号',!!rot&&rotStage(.5,rot.info).line==='L06'&&rotStage(.9,rot.info).line==='L07');
+  chk('旋转伪代码共 8 行',CODE_ROT.split('\n').length===8&&CODE_ROT.includes('swing'));
+  chk('动画播放后状态已收尾',S.anim===null);
+  const realNodes=[];walkAll(S.root,x=>realNodes.push(x));
+  chk('动画不污染真实树的临时坐标',realNodes.every(n=>n.fx===null&&n.fy===null));
+  /* 情况一（叔红，L04）：诊断只提示、不执行；修复全靠手动变色 */
+  S.root=sampleTree();
+  const p12=S.root.right.left;      /* 12红 */
+  insertAsChild(p12.id,'L',11);     /* 新红结点 11 → 12红-11红 冲突；叔 20红 */
+  const vA=validate(S.root);
+  chk('构造出情况一红红冲突',vA.issues.some(x=>x.rule==='R3'));
+  const seqA=inOrder(S.root),colA=collectColors(S.root);
+  const dA=diagnose(vA);
+  chk('叔红时给出 L04 变色建议',dA.steps[0].includes('情况一')&&dA.line==='L04',dA.line);
+  chk('诊断只提示不执行（树一个结点都没动）',JSON.stringify(inOrder(S.root))===JSON.stringify(seqA)&&JSON.stringify(collectColors(S.root))===JSON.stringify(colA));
+  recolor(p12.id,'B');                    /* 父 12红 → 12黑 */
+  recolor(S.root.right.right.id,'B');     /* 叔 20红 → 20黑 */
+  recolor(S.root.right.id,'R');           /* 祖父 15黑 → 15红 */
+  const vA2=validate(S.root);
+  chk('情况一手动变色后无连续红边',!vA2.issues.some(x=>x.rule==='R3'),vA2.issues.map(x=>x.rule).join(','));
+  chk('按 L04 手动修完树合法',vA2.issues.length===0,vA2.issues.map(x=>x.msg).join('；'));
+  chk('情况一修复后键一个不少',collectKeys(S.root).length===8,String(collectKeys(S.root).length));
+  /* 情况三（叔黑，L06）：诊断建议旋转，仍然不执行 */
+  S.root=sampleTree();
+  insertAsChild(S.root.left.left.id,'L',1);   /* 2黑 的左孩子 1红 */
+  recolor(S.root.left.left.id,'R');           /* 2黑→2红，制造连续红边 */
+  const dB=diagnose(validate(S.root));
+  chk('叔黑时给出 L06 旋转建议',dB.line==='L06',dB.line);
+  chk('叔黑建议里写明旋转手势',dB.steps.some(s=>s.includes('拖到')&&s.includes('旋转')),dB.steps[0]);
+  /* 删除：只报错，不自动修复 */
+  S.root=sampleTree();
+  const cnt0=collectKeys(S.root).length;
+  deleteNode(S.root.left.left.id);
+  chk('删除叶子后键数-1',collectKeys(S.root).length===cnt0-1);
+  chk('删除后不自动修复（仍有违规）',validate(S.root).issues.length>0,validate(S.root).issues.map(x=>x.rule).join(','));
+  /* 撤销 / 重做：颜色与结构都能还原 */
+  S.root=sampleTree();S.hist=[];S.future=[];
+  recolor(S.root.left.id,'B');
+  undo();
+  chk('撤销恢复颜色',S.root.left.color==='R');
+  redo();
+  chk('重做恢复颜色',S.root.left.color==='B');
+  insertAsChild(S.root.right.left.id,'L',11);
+  chk('撤销前新键已插入',collectKeys(S.root).includes(11));
+  undo();
+  chk('撤销恢复结构',!collectKeys(S.root).includes(11));
+  /* 空树 / 根插入 */
+  S.root=null;
+  insertRoot(42);
+  chk('空树新建根为红色',S.root.color==='R'&&S.root.key===42);
+  chk('红根可检出 R2',validate(S.root).issues.some(x=>x.rule==='R2'));
+  recolor(S.root.id,'B');
+  chk('手动染黑后树合法',validate(S.root).issues.length===0);
+  /* 还原现场 */
+  Object.assign(S,{root:snap.root,policy:snap.policy,sel:snap.sel,hist:snap.hist,
+    future:snap.future,log:snap.log,lastValid:snap.lastValid,
+    palette:snap.palette,bannerOpen:snap.banner,anim:snap.anim,lastRot:snap.lastRot,
+    pan:snap.pan,scale:snap.scale});
+  refresh();draw();
+  return out;
+}
+function collectColors(n){const a=[];walkAll(n,x=>a.push(x.color));return a;}
+window.__selfCheck=selfCheck;
+window.__api={S,validate,diagnose,sampleTree,cloneTree,collectKeys,collectColors,inOrder,nodeCount,
+  findNode,findParent,nodeLabel,insertRoot,insertAsChild,recolor,rotateLeft,rotateRight,rotateByDrag,
+  deleteNode,clearTree,applyDrop,hitTest,beginDrag,refresh,draw,fitView,resetSample,randomTree,
+  undo,redo,renderPalette,addPaletteCards,parseKeys,CODE_FIX,RULE_DEFS,newNode,isRed,
+  CODE_ROT,ROT_STAGES,rotStage,captureRotation,cloneRot,arcInfo,arcPos,arcPath,
+  playRotation,finishRotation,renderRotFrame,rotTick,fitParams,outsideView,setBusy,easeRot};
+</script>
+</body>
+</html>

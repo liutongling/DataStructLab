@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>图的遍历 · DFS 栈 / BFS 队列 逐步演示动画</title>
+<style>
+:root{
+  --bg:#f5f7fa; --card:#ffffff; --bd:#e3e7ed; --tx:#1f2329; --mut:#6b7280;
+  --blue:#2563eb; --blue-bg:#e8f0fe; --green:#16a34a; --green-bg:#e9f7ee;
+  --orange:#ea580c; --orange-bg:#fff1e6; --red:#dc2626; --red-bg:#fdecec;
+  --purple:#7c3aed; --gray:#9ca3af; --mono:Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.6 "Microsoft YaHei","PingFang SC",Arial,sans-serif}
+.wrap{max-width:1500px;margin:0 auto;padding:18px 20px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin-bottom:14px}
+h1{font-size:20px;font-weight:600;margin:0}
+.src{font-size:12px;color:var(--mut)}
+.quote{background:#eef4ff;border:1px solid #d6e4ff;border-radius:8px;padding:8px 12px;font-size:12.5px;color:#3b4a68;margin-bottom:14px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:14px}
+button{font:13px "Microsoft YaHei",Arial,sans-serif;padding:6px 13px;border:1px solid var(--bd);background:#fff;color:var(--tx);border-radius:7px;cursor:pointer}
+button:hover{border-color:var(--blue);color:var(--blue)}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;min-width:86px}
+.sep{width:1px;height:22px;background:var(--bd);margin:0 4px}
+.lbl2{font-size:12px;color:var(--mut)}
+#caseBtns{display:inline-flex;gap:6px;flex-wrap:wrap}
+#bar{flex:1;min-width:150px;accent-color:var(--blue)}
+#step{font:13px var(--mono);color:var(--mut);white-space:nowrap}
+.stage{display:grid;grid-template-columns:minmax(330px,0.9fr) 70px minmax(0,1.3fr);gap:0;align-items:stretch}
+.col{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;min-width:0}
+.left{border-radius:10px 0 0 10px}
+.right{border-radius:0 10px 10px 0}
+.bridge{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 4px}
+.arrow{font:24px Arial;color:var(--gray)}
+.arrow.hot{color:var(--blue)}
+.actword{writing-mode:vertical-rl;font-size:12px;letter-spacing:1px;color:var(--mut);background:#f2f5f9;border-radius:6px;padding:8px 4px}
+.actword.go{background:var(--green-bg);color:var(--green)}
+.actword.skip{background:var(--red-bg);color:var(--red)}
+.actword.done{background:var(--blue-bg);color:var(--blue)}
+.sect{font-size:12px;color:var(--mut);letter-spacing:1px;margin-bottom:8px}
+.big{background:#f8faff;border:1px solid #dce7fb;border-radius:10px;padding:14px;margin-bottom:12px;min-height:126px}
+.big .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;background:var(--blue-bg);color:var(--blue);margin-bottom:8px}
+.big .tag.go{background:var(--green-bg);color:var(--green)}
+.big .tag.skip{background:var(--red-bg);color:var(--red)}
+.big .tag.done{background:var(--blue-bg);color:var(--blue)}
+.big .code{font:600 16px/1.5 var(--mono);color:#173a8a;word-break:break-all}
+.big .code.go{color:var(--green)}
+.big .code.skip{color:var(--red)}
+.big .why{font-size:12.5px;color:#4b5563;margin-top:9px;line-height:1.65}
+.codebox{background:#fbfcfe;border:1px solid var(--bd);border-radius:8px;padding:8px 0;margin-bottom:12px;overflow-x:auto}
+.ln{display:flex;align-items:baseline;gap:10px;font:12.5px/1.62 var(--mono);color:#5b6472;padding:1px 10px;white-space:pre;border-left:3px solid transparent}
+.ln .no{color:#b3bac6;min-width:18px;text-align:right;user-select:none}
+.ln.on{background:#e8f0fe;border-left-color:var(--blue);color:#123a9c;font-weight:600}
+.ln.on .no{color:var(--blue)}
+.core{border:1px solid #f0dcb8;background:#fffbf3;border-radius:9px;padding:11px 12px}
+.core h3{font-size:13px;margin:0 0 8px;color:#8a5a10;font-weight:600}
+.core .cr{padding:7px 9px;border-radius:7px;font-size:12.5px;color:#6b6252;line-height:1.6;margin-top:5px;border:1px solid transparent}
+.core .cr.on{background:#fff2d6;border-color:#e9b96a;color:#7a4d05;font-weight:600}
+.panel{border:1px solid var(--bd);border-radius:9px;padding:10px 11px;margin-bottom:10px}
+.plbl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12.5px;color:var(--mut);margin-bottom:8px}
+.plbl b{color:var(--tx);font-weight:600;font-size:13px}
+.plbl span{font-size:11.5px;text-align:right}
+#graph{width:100%;height:auto;display:block}
+.pulse{animation:pl .9s ease-out 1}
+@keyframes pl{0%{opacity:.35;transform:scale(.82)}60%{opacity:1;transform:scale(1.06)}100%{transform:scale(1)}}
+.qrow{display:flex;align-items:center;gap:8px;min-height:38px;flex-wrap:wrap}
+.qcells{display:flex;gap:5px;flex-wrap:wrap;align-items:center;flex:1}
+.qcell,.scell{display:flex;align-items:center;justify-content:center;min-width:34px;height:32px;border-radius:6px;font:600 13px var(--mono);background:var(--blue-bg);border:1px solid #b9d0fb;color:#1746a2}
+.qcell.empty{background:#f6f7f9;border:1px dashed #ccd2db;color:#b6bcc6;font-weight:400}
+.ptr{font:600 12px var(--mono);color:var(--orange);background:var(--orange-bg);border-radius:5px;padding:3px 6px;white-space:nowrap}
+.ptr.r{color:var(--purple);background:#f1eafe}
+.stackwrap{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:150px;justify-content:flex-end}
+.stline{width:190px;display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--mut);min-height:20px}
+.stlabel{font:600 12px var(--mono);color:var(--orange)}
+.pophint{font-size:11.5px;color:var(--red);background:var(--red-bg);border-radius:5px;padding:1px 6px}
+.stack{display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:flex-end;min-height:112px;padding:8px 16px 9px;border-left:6px solid #b9bec7;border-right:6px solid #b9bec7;border-bottom:6px solid #b9bec7;border-radius:0 0 10px 10px;background:#fafbfc;width:190px}
+.stcell{width:126px;height:27px;line-height:27px;text-align:center;border-radius:7px;background:#d9dde3;color:#3d4550;font:600 13px var(--mono)}
+.stcell.top{background:var(--orange-bg);color:#9a3412;box-shadow:inset 0 0 0 1.5px var(--orange)}
+.stcell.fresh{background:var(--green-bg);color:var(--green);box-shadow:inset 0 0 0 1.5px var(--green)}
+.stempty{font-size:12px;color:#b6bcc6;padding:10px 0}
+.stbase{font:11px var(--mono);color:#a2a9b3}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vrow,.srow{display:flex;gap:4px;flex-wrap:wrap;min-height:34px;align-items:flex-end}
+.vcell{min-width:29px;text-align:center}
+.vcell .ix{font:11px var(--mono);color:var(--mut);display:block;margin-bottom:2px}
+.vcell .vv{display:block;height:27px;line-height:27px;border-radius:5px;font:600 13px var(--mono);background:#f2f4f7;border:1px solid var(--bd);color:#8b929d}
+.vcell.one .vv{background:var(--blue-bg);border-color:#b9d0fb;color:#1746a2}
+.vcell.hit .vv{background:var(--green-bg);border-color:#8fd6a8;color:var(--green)}
+.scell{height:34px;flex-direction:column;gap:0;min-width:36px;padding:2px 0;line-height:1.1}
+.scell .lv{font:9.5px var(--mono);color:#8b93a1}
+.scell .nm{font:600 12px var(--mono)}
+.scell.last{background:var(--green-bg);border-color:#8fd6a8;color:var(--green)}
+.hint{font-size:12px;color:var(--mut);margin-top:10px;line-height:1.7}
+kbd{font:11.5px var(--mono);background:#f1f3f6;border:1px solid #d9dee6;border-radius:4px;padding:1px 5px}
+@media(max-width:1080px){.stage{grid-template-columns:1fr}.left,.right{border-radius:10px;margin-bottom:10px}.bridge{flex-direction:row;padding:6px 0}.actword{writing-mode:horizontal-tb;letter-spacing:0}.arrow{transform:rotate(90deg)}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>图的遍历 · 栈与队列对照动画</h1>
+  <span class="src">依据课件《广度优先遍历1.pptx》：第 3–16 页 DFS（栈实现）/ 第 17–25 页 BFS（队列实现）</span>
+</header>
+<div class="quote" id="quote"></div>
+
+<div class="bar">
+  <span class="lbl2">算法</span>
+  <button id="mDFS" onclick="setMode('dfs')">深度优先 DFS（栈）</button>
+  <button id="mBFS" onclick="setMode('bfs')">广度优先 BFS（队列）</button>
+  <span class="sep"></span>
+  <span class="lbl2">起点</span>
+  <span id="caseBtns"></span>
+  <span class="sep"></span>
+  <button onclick="reset()">重来</button>
+  <button onclick="go(-1)">上一步</button>
+  <button class="primary" id="playBtn" onclick="togglePlay()">播放</button>
+  <button onclick="go(1)">下一步</button>
+  <select id="spd" onchange="setSpeed()" style="font:13px 'Microsoft YaHei';padding:6px;border:1px solid var(--bd);border-radius:7px;background:#fff">
+    <option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option>
+  </select>
+  <input type="range" id="bar" min="0" max="1" value="0" oninput="onBar()">
+  <span id="step">1 / 1</span>
+</div>
+
+<div class="stage">
+  <div class="col left">
+    <div class="sect">① 正在执行的这一行</div>
+    <div class="big">
+      <span class="tag" id="bigTag">准备</span>
+      <div class="code" id="bigCode">—</div>
+      <div class="why" id="bigWhy"></div>
+    </div>
+    <div class="sect" id="codeSect">完整代码（课件原码，当前行高亮）</div>
+    <div class="codebox" id="codeMini"></div>
+    <div class="core">
+      <h3>思路核心 · 栈 / 队列 与 visited</h3>
+      <div class="cr" id="coreF"></div>
+      <div class="cr" id="coreV"></div>
+    </div>
+  </div>
+
+  <div class="bridge">
+    <div class="arrow" id="arrow">⟶</div>
+    <div class="actword" id="actword">这行造成的变化</div>
+  </div>
+
+  <div class="col right">
+    <div class="sect">② 这一行造成的状态变化（同屏联动）</div>
+    <div class="panel">
+      <div class="plbl"><b id="graphTitle">图的结构</b><span id="graphLegend"></span></div>
+      <div id="graph"></div>
+    </div>
+    <div class="panel">
+      <div class="plbl"><b id="auxTitle">辅助结构</b><span id="auxNote"></span></div>
+      <div id="auxBody"></div>
+    </div>
+    <div class="two">
+      <div class="panel" style="margin-bottom:0">
+        <div class="plbl"><b>访问表 visited[i]</b><span>0 未访问 / 1 已访问</span></div>
+        <div class="vrow" id="visited"></div>
+      </div>
+      <div class="panel" style="margin-bottom:0">
+        <div class="plbl"><b>访问序列</b><span id="seqLabel"></span></div>
+        <div class="srow" id="seq"></div>
+      </div>
+    </div>
+    <div class="hint">键盘：<kbd>←</kbd> <kbd>→</kbd> 单步　<kbd>空格</kbd> 播放 / 暂停　<kbd>R</kbd> 重来。切换算法可对照：DFS 用栈一路深入、走不通就回溯；BFS 用队列一层一层铺开。两者都靠 visited 截断回路。</div>
+  </div>
+</div>
+</div>
+
+<script>
+"use strict";
+var N = 8;
+var VN_BFS = ["V1","V2","V3","V4","V5","V6","V7","V8"];
+var ADJ_BFS = [[1,2],[0,3,4],[0,5,6],[1,7],[1,7],[2,6],[2,5],[3,4]];
+var EDGES_BFS = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6],[3,7],[4,7],[5,6]];
+var POS_BFS = [[210,45],[125,155],[380,130],[48,265],[210,255],[340,250],[490,240],[270,370]];
+var CODE_BFS = [
+  "void BFS(Graph G, int v){",
+  "    cout << v; visited[v] = true;",
+  "    InitQueue(Q);",
+  "    EnQueue(Q, v);",
+  "    while(!QueueEmpty(Q)){",
+  "        DeQueue(Q, u);",
+  "        for(w = FirstAdjVex(G,u); w >= 0; w = NextAdjVex(G,u,w))",
+  "            if(!visited[w]){",
+  "                cout << w; visited[w] = true; EnQueue(Q, w);",
+  "            }//if",
+  "    }//while",
+  "}//BFS"
+];
+var VN_DFS = ["A","B","C","D","E","F","G","H"];
+var ADJ_DFS = [[1,6,3],[0,4,5],[5,7],[0,5],[1,6],[1,2,3],[4,0],[2]];
+var EDGES_DFS = [[0,1],[0,6],[0,3],[1,4],[1,5],[2,5],[2,7],[4,6],[3,5]];
+var POS_DFS = [[205,190],[115,105],[370,48],[340,190],[45,210],[230,45],[150,300],[480,130]];
+var CODE_DFS = [
+  "bool visited[MvNum];                    // 访问标志数组，初值均为 false",
+  "void DFS(Graph G, int v){",
+  "    visited[v] = true;                  // 访问第 v 个顶点并置标志",
+  "    for(w = FirstNeighbor(G,v); w >= 0; w = NextNeighbor(G,v,w))",
+  "        if(!visited[w])                // w 为尚未访问的邻接顶点",
+  "            DFS(G, w);                 // 递归深入 → 调用栈压栈",
+  "}                                      // 本层结束 → 返回 → 出栈（回溯）"
+];
+
+function makeSnapCommon(queue, stack, visited, seq, level, tree){
+  return { queue:queue.slice(), stack:stack.slice(), visited:visited.slice(),
+           seq:seq.slice(), level:level.slice(),
+           tree:tree.map(function(e){ return e.slice(); }) };
+}
+function makePusher(steps, getSnap){
+  return function(o){
+    steps.push(Object.assign({}, {
+      line:0, act:"", tone:"info", title:"", text:"", u:null, w:null,
+      edge:null, branch:null, fresh:null, popped:null
+    }, getSnap(), o));
+  };
+}
+
+function buildDFS(start){
+  var A = ALGOS.dfs, visited = new Array(N).fill(0), level = new Array(N).fill(-1);
+  var stack = [], seq = [], tree = [], steps = [];
+  var push = makePusher(steps, function(){ return makeSnapCommon([], stack, visited, seq, level, tree); });
+  push({ line:1, act:"准备", tone:"info", title:"遍历前的原图",
+    text:"课件第 5 页的图：A–H 共 8 个顶点、9 条边。visited 全为 0，调用栈为空。即将从 " + A.vn[start] + " 出发递归遍历。" });
+  function dfs(v, depth){
+    visited[v] = 1; seq.push(v); level[v] = depth; stack.push(v);
+    push({ line:3, act:"入栈", tone:"go", title:"访问 " + A.vn[v] + " → 压入调用栈",
+      text:"visited[" + v + "] = 1，输出 " + A.vn[v] + "。递归进入这一层，就等于把 " + A.vn[v] + " 压入栈；栈的深度 D" + depth + " 就是当前递归深度。",
+      u:v, fresh:v, branch:"dfs" });
+    for(var k=0;k<A.adj[v].length;k++){
+      var w = A.adj[v][k];
+      if(!visited[w]){
+        tree.push([v,w]);
+        push({ line:6, act:"递归深入", tone:"go", title:A.vn[w] + " 未访问 → 递归 DFS(" + A.vn[w] + ")",
+          text:"找出刚访问过的 " + A.vn[v] + " 的第一个未访问邻接点 " + A.vn[w] + "，以它为新顶点继续深入，栈会再长高一层。",
+          u:v, w:w, edge:[v,w], branch:"dfs" });
+        dfs(w, depth+1);
+      }else{
+        push({ line:5, act:"跳过", tone:"skip", title:A.vn[w] + " 已访问 → 跳过",
+          text:"visited[" + w + "] 已为 1，这条边是回路的回头边。if 不成立，不递归、不入栈，遍历不会绕圈。",
+          u:v, w:w, edge:[v,w], branch:"visited" });
+      }
+    }
+    var p = stack.pop();
+    push({ line:7, act:"回溯出栈", tone:"info", title:A.vn[p] + " 的邻接点全查完 → 返回上一层",
+      text:"递归函数返回 = 栈顶 " + A.vn[p] + " 弹出，回到上一层继续找还没查过的邻接点。课件第 10、13 页的「出栈」正是这一步。",
+      u:v, popped:p, branch:"back" });
+  }
+  dfs(start, 0);
+  push({ line:7, act:"结束", tone:"done", title:"栈已清空，遍历结束",
+    text:"8 个顶点各访问一次，visited 全为 1，调用栈回到空。DFS 序列与课件第 5 页一致：A B E G F C H D。",
+    branch:"back" });
+  return steps;
+}
+
+function buildBFS(start){
+  var A = ALGOS.bfs, visited = new Array(N).fill(0), level = new Array(N).fill(-1);
+  var queue = [], seq = [], tree = [], steps = [];
+  var push = makePusher(steps, function(){ return makeSnapCommon(queue, [], visited, seq, level, tree); });
+  push({ line:1, act:"准备", tone:"info", title:"遍历前的原图",
+    text:"8 个顶点、9 条边，图中存在回路。visited 全为 0，队列为空，还没有任何访问痕迹。下面即将进入 BFS 函数开始执行。" });
+  visited[start] = 1; seq.push(start); level[start] = 0;
+  push({ line:2, act:"标记起点", tone:"go", title:"访问 " + A.vn[start] + "，visited[" + start + "] = 1",
+    text:"起点一进来就打上标记，并输出访问序列的第一项。标记发生在入队之前，这是防止重复入队的关键。",
+    u:start, fresh:start, branch:"visited" });
+  push({ line:3, act:"队列置空", tone:"info", title:"InitQueue(Q)",
+    text:"辅助队列初始化为空。队列保存「已发现但还没展开邻接点」的顶点。", branch:"fifo" });
+  queue.push(start);
+  push({ line:4, act:"起点入队", tone:"go", title:"EnQueue(Q, " + A.vn[start] + ")",
+    text:"起点入队。F 指向队首、R 指向队尾；现在队列里只有 " + A.vn[start] + "，它是第 0 层。",
+    u:start, branch:"fifo" });
+  while(queue.length > 0){
+    var u = queue.shift();
+    push({ line:6, act:"出队", tone:"info", title:"DeQueue → u = " + A.vn[u],
+      text:"队首 " + A.vn[u] + " 出队（L" + level[u] + " 层）。先进先出保证：上一层的顶点全部展开完，才会轮到下一层。",
+      u:u, branch:"fifo" });
+    for(var k=0;k<A.adj[u].length;k++){
+      var w = A.adj[u][k];
+      if(!visited[w]){
+        visited[w] = 1; seq.push(w); queue.push(w); level[w] = level[u] + 1; tree.push([u,w]);
+        push({ line:9, act:"访问并入队", tone:"go", title:A.vn[w] + " 未访问 → 输出、置 1、入队",
+          text:"visited[" + w + "] = 0，所以 " + A.vn[w] + " 是 " + A.vn[u] + " 的未访问邻接点：立即访问、置 1、入队。它属于第 L" + level[w] + " 层。",
+          u:u, w:w, edge:[u,w], fresh:w, branch:"visited" });
+      }else{
+        push({ line:8, act:"跳过", tone:"skip", title:A.vn[w] + " 已访问 → 跳过",
+          text:"visited[" + w + "] 已经是 1，说明 " + A.vn[w] + " 之前就被发现过。这条边正是回路的回头边，if 不成立，不入队也不重复访问。",
+          u:u, w:w, edge:[u,w], branch:"visited" });
+      }
+    }
+  }
+  push({ line:5, act:"结束", tone:"done", title:"队列为空，遍历结束",
+    text:"8 个顶点各访问一次，visited 全为 1，队列清空。若没有 visited，回路会让顶点反复入队，队列永远清不空。",
+    branch:"fifo" });
+  return steps;
+}
+
+var ALGOS = {
+  dfs: {
+    vn:VN_DFS, adj:ADJ_DFS, edges:EDGES_DFS, pos:POS_DFS, code:CODE_DFS, build:buildDFS,
+    cases:[
+      { v:0, name:"A（课件）", expect:[0,1,4,6,5,2,7,3] },
+      { v:5, name:"F", expect:[5,1,0,6,4,3,2,7] },
+      { v:4, name:"E", expect:[4,1,0,6,3,5,2,7] }
+    ],
+    quote:"课件第 5 页 DFS 方法：找出刚访问过的顶点的第一个未被访问的邻接点并访问它，以该顶点为新顶点重复此步骤，直至刚访问过的顶点没有未被访问的邻接点为止。第 16 页用递归实现，第 6–15 页的「栈」就是这层递归调用栈。",
+    legend:"蓝＝已访问　橙＝当前顶点 u　紫＝正在检查的 w　绿边＝DFS 生成树边　红虚线＝被 visited 拦下",
+    auxTitle:"辅助栈 S（递归调用栈）",
+    auxNote:"课件第 6–15 页竖排栈：入栈＝递归深入，出栈＝递归返回（回溯）",
+    coreF:"① 栈：一路走到底。每递归进一层就压栈，栈顶永远是当前正在处理的顶点；走不通时弹栈回溯，回到上一层换下一条路。",
+    coreV:"② visited：入栈（访问）瞬间就置 1，已发现的顶点不再递归 → 图中的回路在这里被截断，不会死循环。",
+    seqLabel:"格子上方为递归深度 D"
+  },
+  bfs: {
+    vn:VN_BFS, adj:ADJ_BFS, edges:EDGES_BFS, pos:POS_BFS, code:CODE_BFS, build:buildBFS,
+    cases:[
+      { v:0, name:"V1（课件）", expect:[0,1,2,3,4,5,6,7] },
+      { v:5, name:"V6", expect:[5,2,6,0,1,3,4,7] },
+      { v:7, name:"V8", expect:[7,3,4,1,0,2,5,6] }
+    ],
+    quote:"课件第 18 页 BFS 方法：从某个顶点出发，访问此顶点之后依次访问它所有的邻接点，再按这些顶点被访问的先后次序依次访问它们所有未被访问的邻接点，重复此过程直至所有顶点均被访问为止。",
+    legend:"蓝＝已访问　橙＝刚出队的 u　紫＝正在检查的 w　绿边＝BFS 树边　红虚线＝被 visited 拦下",
+    auxTitle:"辅助队列 Q",
+    auxNote:"课件中的 F 表示队首、R 表示队尾；此处等价横排",
+    coreF:"① 队列 FIFO：先访问的顶点先出队，它的邻接点也先入队 → 一层一层向外铺开，这正是「按先后次序」的实现。",
+    coreV:"② visited：入队瞬间就置 1，已发现的顶点不再入队 → 回路被截断，不会重复访问、不会死循环。",
+    seqLabel:"格子上方为层号 L"
+  }
+};
+
+var mode = "dfs", steps = [], cur = 0, caseIdx = 0, timer = null, speed = 1;
+function el(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function escCode(s){ return esc(s).replace(/ /g,"&nbsp;"); }
+function A(){ return ALGOS[mode]; }
+
+function renderGraph(st){
+  var alg = A(), treeKeys = {};
+  st.tree.forEach(function(e){ treeKeys[Math.min(e[0],e[1]) + "-" + Math.max(e[0],e[1])] = 1; });
+  var s = '<svg viewBox="0 0 540 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="遍历图结构">';
+  alg.edges.forEach(function(e){
+    var a = alg.pos[e[0]], b = alg.pos[e[1]];
+    var key = Math.min(e[0],e[1]) + "-" + Math.max(e[0],e[1]);
+    var col = treeKeys[key] ? "#16a34a" : "#c8ced8";
+    var sw = treeKeys[key] ? 2.2 : 1.6;
+    s += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] +
+         '" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="round"/>';
+  });
+  if(st.edge){
+    var a = alg.pos[st.edge[0]], b = alg.pos[st.edge[1]];
+    var isGo = (st.tone === "go");
+    s += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] +
+         '" stroke="' + (isGo ? "#16a34a" : "#dc2626") + '" stroke-width="4" stroke-linecap="round"' +
+         (isGo ? "" : ' stroke-dasharray="7 5"') + ' opacity="0.95"/>';
+  }
+  for(var i=0;i<N;i++){
+    var p = alg.pos[i], vis = st.visited[i];
+    var fill = "#ffffff", stroke = "#9ca3af", sw = 1.6, tc = "#5b6472";
+    if(vis){ fill = "#e8f0fe"; stroke = "#2563eb"; tc = "#1746a2"; }
+    if(st.fresh === i){ fill = "#e9f7ee"; stroke = "#16a34a"; tc = "#15803d"; }
+    if(st.u === i){ stroke = "#ea580c"; sw = 3.2; }
+    if(st.w === i){ stroke = "#7c3aed"; sw = 3.2; }
+    s += '<g class="' + (st.fresh === i ? "pulse" : "") + '" style="transform-origin:' + p[0] + 'px ' + p[1] + 'px">';
+    s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="25" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>';
+    s += '<text x="' + p[0] + '" y="' + p[1] + '" text-anchor="middle" dominant-baseline="central" ' +
+         'style="font:600 15px Consolas,monospace;fill:' + tc + '">' + alg.vn[i] + '</text>';
+    if(vis) s += '<text x="' + p[0] + '" y="' + (p[1]+38) + '" text-anchor="middle" ' +
+         'style="font:11px Consolas,monospace;fill:#8b93a1">' + (mode === "dfs" ? "D" : "L") + st.level[i] + '</text>';
+    s += '</g>';
+  }
+  s += '</svg>';
+  el("graph").innerHTML = s;
+}
+
+function renderStack(st, alg){
+  var h = '<div class="stackwrap"><div class="stline"><span class="stlabel">栈顶 ↑</span>';
+  if(st.popped !== null && st.popped !== undefined)
+    h += '<span class="pophint">↑ 出栈 ' + alg.vn[st.popped] + '（回溯）</span>';
+  h += '</div><div class="stack">';
+  if(st.stack.length === 0){ h += '<div class="stempty">空栈</div>'; }
+  else{
+    var top = st.stack.length - 1;
+    for(var i=top;i>=0;i--){
+      var v = st.stack[i];
+      var cls = (i === top) ? " top" : "";
+      if(i === top && st.fresh === v) cls = " fresh";
+      h += '<div class="stcell' + cls + '">' + alg.vn[v] + '</div>';
+    }
+  }
+  h += '</div><div class="stbase">栈底 · 共 ' + st.stack.length + ' 层</div></div>';
+  return h;
+}
+function renderQueue(st, alg){
+  var h = '<div class="qrow"><span class="ptr">F 队首</span><div class="qcells">';
+  if(st.queue.length === 0) h += '<span class="qcell empty">空</span>';
+  else st.queue.forEach(function(v){ h += '<span class="qcell">' + alg.vn[v] + '</span>'; });
+  h += '</div><span class="ptr r">队尾 R</span></div>';
+  return h;
+}
+
+function render(){
+  var st = steps[cur], alg = A();
+  el("bigTag").className = "tag " + st.tone;
+  el("bigTag").textContent = st.act || "准备";
+  el("bigCode").className = "code " + st.tone;
+  el("bigCode").textContent = st.line ? alg.code[st.line-1].trim() : st.title;
+  el("bigWhy").textContent = st.text;
+
+  var html = "", ln = alg.code.length;
+  for(var i=0;i<ln;i++)
+    html += '<div class="ln' + (st.line === i+1 ? " on" : "") + '"><span class="no">' + (i+1) + '</span><span>' + escCode(alg.code[i]) + '</span></div>';
+  el("codeMini").innerHTML = html;
+
+  el("actword").className = "actword " + st.tone;
+  el("actword").textContent = st.act ? (st.act + " ↓") : "等待开始";
+  el("arrow").className = "arrow" + (st.tone !== "info" ? " hot" : "");
+  var fOn = (mode === "dfs") ? (st.branch === "dfs" || st.branch === "back") : (st.branch === "fifo");
+  el("coreF").className = "cr" + (fOn ? " on" : "");
+  el("coreV").className = "cr" + (st.branch === "visited" ? " on" : "");
+
+  renderGraph(st);
+  el("auxBody").innerHTML = (mode === "dfs") ? renderStack(st, alg) : renderQueue(st, alg);
+
+  var vh = "";
+  for(var i=0;i<N;i++){
+    var hit = (st.w === i && st.tone === "go") || (st.fresh === i);
+    vh += '<div class="vcell ' + (st.visited[i] ? "one" : "zero") + (hit ? " hit" : "") + '" title="' + alg.vn[i] + '">' +
+          '<span class="ix">' + i + '</span><span class="vv">' + st.visited[i] + '</span></div>';
+  }
+  el("visited").innerHTML = vh;
+
+  var sh = "";
+  if(st.seq.length === 0) sh = '<span style="font-size:12px;color:#9ca3af">尚未访问</span>';
+  else st.seq.forEach(function(v,idx){
+    sh += '<div class="scell' + (idx === st.seq.length-1 ? " last" : "") + '">' +
+          '<span class="lv">' + (mode === "dfs" ? "D" : "L") + st.level[v] + '</span><span class="nm">' + alg.vn[v] + '</span></div>';
+  });
+  el("seq").innerHTML = sh;
+
+  el("bar").max = steps.length - 1;
+  el("bar").value = cur;
+  el("step").textContent = (cur+1) + " / " + steps.length;
+  el("playBtn").textContent = timer ? "暂停" : (cur >= steps.length-1 ? "重播" : "播放");
+}
+
+function go(d){ pause(); cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+function reset(){ pause(); cur = 0; render(); }
+function togglePlay(){
+  if(timer){ pause(); return; }
+  if(cur >= steps.length-1) cur = 0;
+  timer = setInterval(function(){
+    if(cur >= steps.length-1){ pause(); render(); return; }
+    cur++; render();
+  }, 900/speed);
+  render();
+}
+function pause(){ if(timer){ clearInterval(timer); timer = null; } }
+function setSpeed(){ speed = parseFloat(el("spd").value) || 1; if(timer){ pause(); togglePlay(); } }
+function onBar(){ pause(); cur = parseInt(el("bar").value,10) || 0; render(); }
+function loadCase(i){
+  pause(); caseIdx = i; cur = 0;
+  steps = A().build(A().cases[i].v);
+  for(var k=0;k<A().cases.length;k++) el("c"+k).className = (k===i ? "on" : "");
+  render();
+}
+function setMode(m){
+  pause(); mode = m; cur = 0; caseIdx = 0;
+  var alg = A();
+  el("mDFS").className = (m === "dfs" ? "on" : "");
+  el("mBFS").className = (m === "bfs" ? "on" : "");
+  var h = "";
+  alg.cases.forEach(function(c,i){ h += '<button id="c' + i + '" onclick="loadCase(' + i + ')">' + c.name + '</button>'; });
+  el("caseBtns").innerHTML = h;
+  el("quote").textContent = alg.quote;
+  el("graphTitle").textContent = (m === "dfs" ? "图的结构（课件第 5 页，A–H）" : "图的结构（课件第 19 页，V1–V8）");
+  el("graphLegend").textContent = alg.legend;
+  el("auxTitle").textContent = alg.auxTitle;
+  el("auxNote").textContent = alg.auxNote;
+  el("coreF").textContent = alg.coreF;
+  el("coreV").textContent = alg.coreV;
+  el("seqLabel").textContent = alg.seqLabel;
+  el("codeSect").textContent = (m === "dfs" ? "完整代码（课件第 16 页递归 DFS，当前行高亮）" : "完整代码（课件第 25 页 BFS，当前行高亮）");
+  loadCase(0);
+}
+function next(){ go(1); }
+
+document.addEventListener("keydown", function(e){
+  if(e.code === "ArrowRight"){ e.preventDefault(); go(1); }
+  else if(e.code === "ArrowLeft"){ e.preventDefault(); go(-1); }
+  else if(e.code === "Space"){ e.preventDefault(); togglePlay(); }
+  else if(e.key === "r" || e.key === "R"){ reset(); }
+});
+
+(function selfCheck(){
+  var NEED = ["line","act","tone","title","text","u","w","edge","branch","fresh","popped",
+              "queue","stack","visited","seq","level","tree"];
+  var bad = [];
+  Object.keys(ALGOS).forEach(function(mk){
+    var alg = ALGOS[mk];
+    alg.cases.forEach(function(c,ci){
+      var ss = alg.build(c.v);
+      ss.forEach(function(st,si){
+        NEED.forEach(function(k){ if(!(k in st)) bad.push(mk + " 用例" + ci + " 第" + si + "步 缺 " + k); });
+      });
+      var last = ss[ss.length-1];
+      if(last.seq.length !== N) bad.push(mk + " 用例" + ci + " 访问数 " + last.seq.length);
+      if(last.visited.some(function(x){ return x !== 1; })) bad.push(mk + " 用例" + ci + " visited 未全 1");
+      if(last.queue.length !== 0 || last.stack.length !== 0) bad.push(mk + " 用例" + ci + " 结束时栈或队列非空");
+      if(last.seq.join(",") !== c.expect.join(","))
+        bad.push(mk + " 用例" + ci + " 序列 " + last.seq.join(",") + "，期望 " + c.expect.join(","));
+    });
+  });
+  if(bad.length) console.error("[自检未通过]\n" + bad.slice(0,20).join("\n"));
+  else console.log("[自检通过] DFS/BFS 共 6 个用例：字段完整、序列正确、visited 全 1、栈与队列均清空");
+})();
+
+setMode("dfs");
+</script>
+</body>
+</html>

@@ -1,1 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据结构实验平台</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--fg:#1b2330;--muted:#6b7583;--border:#e2e7ee;--accent:#2f6feb;--chip:#eef2f8;--hl:#e3edff}
+@media (prefers-color-scheme:dark){:root{--bg:#11161e;--card:#1a212c;--fg:#e7ecf3;--muted:#96a1b0;--border:#2a3341;--accent:#6fa0ff;--chip:#232c39;--hl:#263c63}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--border);background:var(--card);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:600}
+header .sub{color:var(--muted);font-size:12px}
+header .spacer{flex:1}
+input[type=search]{width:min(320px,60vw);padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);font-size:13px;outline:none}
+input[type=search]:focus{border-color:var(--accent)}
+.layout{flex:1;display:grid;grid-template-columns:280px 1fr;min-height:0}
+.side{border-right:1px solid var(--border);overflow-y:auto;background:var(--card);padding:12px}
+.group{margin-bottom:14px}
+.group h2{font-size:11px;letter-spacing:.06em;color:var(--muted);margin:10px 8px 6px;font-weight:600}
+.item{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:9px;padding:8px 10px;cursor:pointer;color:var(--fg);font:inherit;font-size:13px;line-height:1.45}
+.item small{display:block;color:var(--muted);font-size:11px;font-family:ui-monospace,Consolas,monospace}
+.item:hover{background:var(--chip)}
+.item.on{background:var(--hl);border-color:var(--accent)}
+.empty{padding:20px 10px;color:var(--muted);font-size:13px}
+.stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+.toolbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--card);flex-wrap:wrap}
+.toolbar .t{font-weight:600;font-size:14px}
+.toolbar .f{color:var(--muted);font-size:11px;font-family:ui-monospace,Consolas,monospace}
+.toolbar .spacer{flex:1}
+button{font:12px inherit;background:var(--chip);color:var(--fg);border:1px solid var(--border);border-radius:7px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.frame-wrap{flex:1;position:relative;min-height:0}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.hint{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;background:var(--bg)}
+@media (max-width:900px){
+  body{overflow:auto;height:auto;min-height:100vh}
+  .layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .side{border-right:0;border-bottom:1px solid var(--border);max-height:36vh}
+  .frame-wrap{height:72vh}
+  header h1{font-size:16px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>数据结构实验平台</h1>
+  <span class="sub" id="count"></span>
+  <span class="spacer"></span>
+  <input type="search" id="q" placeholder="搜索实验、文件名、关键词…" autocomplete="off">
+</header>
+<div class="layout">
+  <aside class="side" id="side"></aside>
+  <main class="stage">
+    <div class="toolbar">
+      <div><div class="t" id="cur-title">请选择实验</div><div class="f" id="cur-file"></div></div>
+      <span class="spacer"></span>
+      <button id="reload">重新加载</button>
+      <button id="copy">复制链接</button>
+      <button class="primary" id="open">新窗口打开</button>
+    </div>
+    <div class="frame-wrap">
+      <div class="hint" id="hint">从左侧选择一个实验，页面会在这里打开，原文件不做任何改动。</div>
+      <iframe id="frame" title="实验页面" style="display:none"></iframe>
+    </div>
+  </main>
+</div>
+<script>
+const BASE = "DataStructLab/";
+const EXPERIMENTS = [
+  {id:"bf", file:"bf_match_anim.html", title:"BF 蛮力法 · 模式串匹配", group:"串与模式匹配", tags:"串 BF 暴力 匹配"},
+  {id:"next-bf", file:"next_bf_anim.html", title:"KMP · next 数组（暴力求法）", group:"串与模式匹配", tags:"KMP next 数组"},
+  {id:"next-pro", file:"next_pro_anim.html", title:"KMP · next 数组优化版", group:"串与模式匹配", tags:"KMP next 优化"},
+  {id:"gl-init", file:"gl_anim.html", title:"广义表 · 头尾链表构造 InitStrToList", group:"广义表", tags:"广义表 头尾链表 构造"},
+  {id:"gl-append", file:"gl_append2_anim.html", title:"广义表 · AppendTable1 包一层", group:"广义表", tags:"广义表 添加元素"},
+  {id:"tree-build", file:"tree_build_anim.html", title:"先序序列建树 · 共享游标 d", group:"树与二叉树", tags:"二叉树 先序 建树"},
+  {id:"pre-seq", file:"pre_sequence_animation.html", title:"PreSequence · 栈 + rNode", group:"树与二叉树", tags:"栈 序列"},
+  {id:"redblack", file:"redblack-lab.html", title:"红黑树交互实验室", group:"树与二叉树", tags:"红黑树 平衡树"},
+  {id:"btree", file:"btree-lab.html", title:"B-树交互实验室", group:"树与二叉树", tags:"B树 多路平衡"},
+  {id:"bplus", file:"bplus-lab.html", title:"B+树交互实验室 · 严蔚敏版", group:"树与二叉树", tags:"B+树"},
+  {id:"graph", file:"广度优先遍历动画.html", title:"图的遍历 · DFS 栈 / BFS 队列", group:"图", tags:"图 BFS DFS 遍历"},
+  {id:"lc1249", file:"leetcode-1249-intuitive.html", title:"LeetCode 1249 · 移除无效括号", group:"LeetCode 题解", tags:"括号 栈"},
+  {id:"lc1823", file:"leetcode-1823-circular-game.html", title:"LeetCode 1823 · 圆环与队列", group:"LeetCode 题解", tags:"约瑟夫环 队列"}
+];
+const $ = id => document.getElementById(id);
+let current = null;
 
+function renderSide(){
+  const kw = $("q").value.trim().toLowerCase();
+  const list = EXPERIMENTS.filter(e => !kw || (e.title + e.file + e.tags + e.group).toLowerCase().includes(kw));
+  let html = "";
+  [...new Set(EXPERIMENTS.map(e => e.group))].forEach(g => {
+    const items = list.filter(e => e.group === g);
+    if (!items.length) return;
+    html += '<div class="group"><h2>' + g + "（" + items.length + "）</h2>";
+    items.forEach(e => {
+      html += '<button class="item' + (current && current.id === e.id ? " on" : "") + '" data-id="' + e.id + '">'
+        + e.title + "<small>" + e.file + "</small></button>";
+    });
+    html += "</div>";
+  });
+  $("side").innerHTML = html || '<div class="empty">没有匹配的实验。</div>';
+  Array.from($("side").querySelectorAll(".item")).forEach(b => b.onclick = () => select(b.dataset.id));
+}
+
+function select(id){
+  const e = EXPERIMENTS.find(x => x.id === id);
+  if (!e) return;
+  current = e;
+  $("cur-title").textContent = e.title;
+  $("cur-file").textContent = BASE + e.file;
+  $("frame").src = BASE + encodeURI(e.file);
+  $("frame").style.display = "block";
+  $("hint").style.display = "none";
+  try { localStorage.setItem("ds:last", id); } catch (err) {}
+  if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  renderSide();
+}
+
+$("q").addEventListener("input", renderSide);
+$("reload").onclick = () => { if (current) $("frame").src = $("frame").src; };
+$("open").onclick = () => { if (current) window.open(BASE + encodeURI(current.file), "_blank"); };
+$("copy").onclick = async () => {
+  if (!current) return;
+  const url = location.origin + location.pathname + "#" + current.id;
+  try { await navigator.clipboard.writeText(url); $("copy").textContent = "已复制"; }
+  catch (err) { $("copy").textContent = url; }
+  setTimeout(() => { $("copy").textContent = "复制链接"; }, 1800);
+};
+window.addEventListener("hashchange", () => select(location.hash.slice(1)));
+$("count").textContent = EXPERIMENTS.length + " 个实验 · 原页面零改动 · 支持本地双击与 GitHub Pages";
+renderSide();
+let start = location.hash.slice(1);
+if (!EXPERIMENTS.some(e => e.id === start)){
+  try { start = localStorage.getItem("ds:last") || ""; } catch (err) { start = ""; }
+}
+select(EXPERIMENTS.some(e => e.id === start) ? start : EXPERIMENTS[0].id);
+</script>
+</body>
+</html>

@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KMP · next 优化版（NextFunction_Pro）动画演示</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#1f2430; --sub:#5b6472;
+    --line:#e3e6ec; --blue:#2563eb; --blueBg:#eaf1ff;
+    --red:#e11d48; --redBg:#ffeef2; --green:#0f9d58; --greenBg:#e9f7ef;
+    --purple:#7c3aed; --purpleBg:#f4edff; --amber:#d97706; --amberBg:#fff5e6;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+    font-size:14px; line-height:1.55;
+  }
+  .wrap{max-width:1220px; margin:0 auto; padding:18px 18px 34px;}
+  h1{font-size:19px; margin:0 0 3px;}
+  .sub{color:var(--sub); font-size:13px; margin-bottom:14px;}
+  .sub code{background:#eef1f6; padding:1px 5px; border-radius:4px; font-family:"Consolas",monospace;}
+
+  .ctrl{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:11px 13px; box-shadow:var(--shadow); margin-bottom:13px;
+    display:flex; flex-wrap:wrap; gap:9px; align-items:center;
+  }
+  button{
+    font-family:inherit; font-size:13px; cursor:pointer; border-radius:8px;
+    border:1px solid var(--line); background:#fff; color:var(--ink);
+    padding:6px 12px; transition:.12s;
+  }
+  button:hover{background:#f0f3f8; border-color:#cfd6e2;}
+  button.primary{background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600;}
+  button.primary:hover{background:#1d4fd7;}
+  button:disabled{opacity:.42; cursor:not-allowed;}
+  .seg{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden;}
+  .seg button{border:none; border-radius:0; padding:6px 11px; background:#fff;}
+  .seg button.on{background:var(--blueBg); color:var(--blue); font-weight:600;}
+  .spacer{flex:1;}
+  .caselist{display:flex; gap:6px; flex-wrap:wrap;}
+  .caselist button{font-family:"Consolas",monospace; letter-spacing:.4px; font-size:12px;}
+  .caselist button.on{background:var(--blueBg); color:var(--blue); border-color:#d3e0ff; font-weight:700;}
+
+  .bar{height:5px; background:#e8ebf1; border-radius:3px; overflow:hidden; margin-bottom:13px;}
+  .bar > i{display:block; height:100%; width:0; background:linear-gradient(90deg,#3b82f6,#7c3aed); transition:.2s;}
+
+  .main{display:grid; grid-template-columns:minmax(0,1fr) 44px minmax(0,1.32fr); gap:0; align-items:start;}
+  .col{min-width:0;}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    box-shadow:var(--shadow); overflow:hidden;
+  }
+  .card + .card{margin-top:12px;}
+  .card-h{
+    font-size:12px; color:var(--sub); padding:8px 12px 0; font-weight:600; letter-spacing:.3px;
+  }
+  .card-b{padding:10px 12px 13px;}
+
+  .curline{
+    font-family:"Consolas","Courier New",monospace; font-size:17px; font-weight:700;
+    padding:13px 14px; border-radius:10px; background:var(--blueBg); color:var(--blue);
+    border:1px solid #d3e0ff; word-break:break-all; min-height:54px;
+    display:flex; align-items:center; transition:.15s;
+  }
+  .curline.k-write{background:var(--redBg); color:var(--red); border-color:#ffd0da;}
+  .curline.k-ok{background:var(--greenBg); color:var(--green); border-color:#c8ead6;}
+  .curline.k-amber{background:var(--amberBg); color:var(--amber); border-color:#ffe1b8;}
+  .curline.k-purple{background:var(--purpleBg); color:var(--purple); border-color:#ddc9ff;}
+  .why{
+    margin-top:10px; font-size:13px; color:var(--ink); background:#fafbfd;
+    border:1px dashed #dde2ea; border-radius:9px; padding:9px 11px; min-height:44px;
+  }
+  .why b{color:var(--blue);}
+  .why .em{color:var(--red); font-weight:600;}
+  .why .pu{color:var(--purple); font-weight:600;}
+
+  pre.code{
+    margin:0; padding:8px 6px 10px; font-family:"Consolas","Courier New",monospace;
+    font-size:12px; line-height:1.42; overflow-x:auto;
+  }
+  .ln{display:block; padding:0 9px 0 10px; border-radius:4px; border-left:3px solid transparent; color:#3c4453; white-space:pre;}
+  .ln .cm{color:#98a2b3;}
+  .ln.on{background:var(--blueBg); border-left-color:var(--blue); font-weight:700; color:var(--blue);}
+  .ln.onw{background:var(--redBg); border-left-color:var(--red); font-weight:700; color:var(--red);}
+  .ln.onok{background:var(--greenBg); border-left-color:var(--green); font-weight:700; color:var(--green);}
+  .ln.onam{background:var(--amberBg); border-left-color:var(--amber); font-weight:700; color:var(--amber);}
+  .ln.onpu{background:var(--purpleBg); border-left-color:var(--purple); font-weight:700; color:var(--purple);}
+
+  .arrow{display:flex; flex-direction:column; align-items:center; justify-content:center; padding-top:120px;}
+  .arrow .glyph{font-size:26px; color:#c3cad6; transition:.15s; line-height:1;}
+  .arrow .lab{font-size:11px; color:var(--sub); margin-top:5px; text-align:center; min-height:28px; font-weight:600;}
+  .arrow.hot .glyph{color:var(--blue);}
+  .arrow.hotw .glyph{color:var(--red);}
+  .arrow.hotp .glyph{color:var(--purple);}
+
+  /* 指针条 */
+  .ptrbar{
+    display:flex; align-items:center; gap:0; margin-bottom:9px;
+    background:linear-gradient(100deg,#f3f6ff,#fafbff); border:1px solid #d9e2f7;
+    border-radius:10px; padding:8px 0; overflow:hidden;
+  }
+  .ptr-item{flex:1; padding:0 13px; text-align:center; border-right:1px solid #e3e6ec; min-width:0;}
+  .ptr-item:last-child{border-right:none;}
+  .ptr-label{font-size:11px; color:var(--sub); font-weight:600; white-space:nowrap;}
+  .ptr-num{
+    font-family:"Consolas",monospace; font-size:25px; font-weight:800; line-height:1.15;
+    transition:.16s; display:inline-block;
+  }
+  .ptr-num.i{color:var(--blue);}
+  .ptr-num.j{color:var(--purple);}
+  .ptr-num.k{color:var(--amber);}
+  .ptr-num.pulse{animation:bpulse .42s ease;}
+  @keyframes bpulse{0%{transform:scale(1.5)}60%{transform:scale(.94)}100%{transform:scale(1)}}
+  .ptr-eq{font-family:"Consolas",monospace; font-size:14px; font-weight:700; margin-top:2px;}
+
+  /* 字符串 */
+  .strhead{
+    display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+    padding:7px 11px; margin:0 0 8px; border-radius:9px;
+    background:linear-gradient(100deg,#eef4ff,#f7faff); border:1px solid #d3e0ff;
+  }
+  .strhead .tag{
+    font-size:11px; font-weight:700; color:#fff; background:var(--blue);
+    padding:2px 9px; border-radius:5px; letter-spacing:.5px;
+  }
+  .strhead .val{
+    font-family:"Consolas",monospace; font-size:17px; font-weight:800;
+    color:var(--blue); letter-spacing:2px;
+  }
+  .strhead .meta{font-size:11.5px; color:var(--sub); margin-left:auto;}
+
+  .strrow{display:flex; gap:4px; align-items:flex-start; justify-content:flex-start; flex-wrap:nowrap; padding:2px 0;}
+  .cellw{position:relative; display:flex; flex-direction:column; align-items:center; gap:2px;}
+  .ch{
+    width:38px; height:42px; border-radius:8px; border:2px solid #cfd6e2; background:#fff;
+    display:flex; align-items:center; justify-content:center; font-family:"Consolas",monospace;
+    font-size:18px; font-weight:700; color:#2b3240; transition:.16s;
+  }
+  .idx{font-size:10px; color:#98a2b3; font-family:"Consolas",monospace;}
+  .ch.done{background:#eef1f6; border-color:#d5dbe6; color:#98a2b3;}
+  .ch.iptr{outline:3px solid var(--blue); outline-offset:1px; background:#f4f7fe;}
+  .ch.jptr{outline:3px solid var(--purple); outline-offset:1px; background:var(--purpleBg);}
+  .ch.kptr{outline:3px solid var(--amber); outline-offset:1px; background:#fff8e8;}
+  .ch.match{background:var(--greenBg); border-color:var(--green); color:#0b6b3d;}
+  .ch.bad{background:var(--redBg); border-color:var(--red); color:var(--red); animation:shake .3s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+  /* 前缀区 / 已回退到的位置 */
+  .ch.pfx{background:#dbeafe; border-color:#60a5fa; color:#1e40af;}
+  .ch.filled{background:var(--greenBg); border-color:var(--green); color:#0b6b3d;}
+
+  .stat{display:flex; gap:8px; flex-wrap:wrap; margin-top:11px;}
+  .pill{
+    font-family:"Consolas",monospace; font-size:12px; padding:4px 10px; border-radius:20px;
+    background:#f0f3f8; border:1px solid var(--line); color:var(--sub);
+  }
+  .pill b{color:var(--ink);}
+  .pill.r{background:var(--redBg); border-color:#ffd0da; color:var(--red);}
+  .pill.g{background:var(--greenBg); border-color:#c8ead6; color:var(--green);}
+  .pill.b{background:var(--blueBg); border-color:#d3e0ff; color:var(--blue);}
+  .pill.pu{background:var(--purpleBg); border-color:#ddc9ff; color:var(--purple);}
+  .pill.am{background:var(--amberBg); border-color:#ffe1b8; color:var(--amber);}
+
+  /* next 数组 */
+  .nextarr{display:flex; gap:5px; flex-wrap:wrap; margin-top:2px;}
+  .nar{display:flex; flex-direction:column; align-items:center; gap:2px; opacity:.34; transition:.2s;}
+  .nar.done{opacity:1;}
+  .nar.cur .nv{border-color:var(--red); background:var(--redBg); color:var(--red); transform:scale(1.12);}
+  .nv{
+    width:34px; height:34px; border-radius:7px; border:2px solid #d9dee7; background:#fbfcfe;
+    display:flex; align-items:center; justify-content:center; font-family:"Consolas",monospace;
+    font-size:15px; font-weight:700; color:#2b3240; transition:.16s;
+  }
+  .nv.filled{background:var(--greenBg); border-color:var(--green); color:var(--green);}
+  .ni{font-size:10px; color:#98a2b3; font-family:"Consolas",monospace;}
+
+  /* 分支注释卡 */
+  .branch{margin-top:11px; display:flex; flex-direction:column; gap:6px;}
+  .br-row{
+    display:flex; gap:9px; align-items:flex-start; padding:8px 11px; border-radius:9px;
+    border:1px solid var(--line); background:#fbfcfe; transition:.18s;
+  }
+  .br-row .cond{
+    font-family:"Consolas",monospace; font-size:12px; font-weight:700; white-space:nowrap;
+    padding:1px 7px; border-radius:5px; background:#eef1f6; color:var(--sub); flex-shrink:0;
+  }
+  .br-row .desc{font-size:12px; color:var(--sub);}
+  .br-row.on{border-width:1.5px; border-color:var(--amber); background:var(--amberBg);}
+  .br-row.on .cond{background:var(--amber); color:#fff;}
+  .br-row.on .desc{color:var(--ink); font-weight:600;}
+
+  .verdict{margin-top:12px; font-size:13px; padding:10px 12px; border-radius:10px; background:var(--greenBg); color:#0b6b3d; border:1px solid #c8ead6;}
+  .verdict.warn{background:var(--amberBg); color:#92580a; border-color:#ffe1b8;}
+
+  @media(max-width:940px){
+    .main{grid-template-columns:1fr;}
+    .arrow{flex-direction:row; padding:8px 0; gap:10px;}
+    .arrow .lab{margin:0;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>KMP · next 数组「优化版」动画演示 <span style="font-size:13px;font-weight:400;color:#5b6472;">NextFunction_Pro</span></h1>
+  <div class="sub">在求 <code>next[i]</code> 时，如果 <code>str[i+1] == str[j+1]</code>，那么回退到 <code>j+1</code> 毫无意义（下次照样失配），于是直接取 <code>arr[j]</code> —— 这就是「优化」：<b>把回退进一步提前，跳过无效比较</b>。</div>
+
+  <div class="ctrl">
+    <button class="primary" id="btnPlay">▶ 播放</button>
+    <button id="btnPrev">◀ 上一步</button>
+    <button id="btnNext">下一步 ▶</button>
+    <button id="btnReset">⟲ 重来</button>
+    <span style="width:1px;height:22px;background:var(--line);"></span>
+    <div class="seg" id="speedSeg">
+      <button data-sp="0.5">0.5x</button>
+      <button data-sp="1" class="on">1x</button>
+      <button data-sp="2">2x</button>
+      <button data-sp="4">4x</button>
+    </div>
+    <span class="spacer"></span>
+    <span style="font-size:12px;color:var(--sub);">模式串：</span>
+    <div class="caselist" id="cases"></div>
+  </div>
+
+  <div class="bar"><i id="barFill"></i></div>
+
+  <div class="main">
+    <div class="col">
+      <div class="card">
+        <div class="card-h">① 正在执行的这一行</div>
+        <div class="card-b">
+          <div class="curline" id="curline">—</div>
+          <div class="why" id="why">按「播放」或「下一步」开始。</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h">完整代码（当前行高亮）</div>
+        <pre class="code" id="codeMini"></pre>
+      </div>
+    </div>
+
+    <div class="arrow" id="arrow">
+      <div class="glyph" id="arrowGlyph">→</div>
+      <div class="lab" id="arrowLab"></div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <div class="card-h">② 这行代码造成的状态变化</div>
+        <div class="card-b">
+          <div class="ptrbar">
+            <div class="ptr-item">
+              <div class="ptr-label">指针 i</div>
+              <div class="ptr-num i" id="pI">—</div>
+            </div>
+            <div class="ptr-item">
+              <div class="ptr-label">指针 j</div>
+              <div class="ptr-num j" id="pJ">—</div>
+            </div>
+            <div class="ptr-item">
+              <div class="ptr-label">正在比较</div>
+              <div class="ptr-eq" id="pEq">—</div>
+            </div>
+          </div>
+
+          <div class="strhead">
+            <span class="tag">模式串 str</span>
+            <span class="val" id="strVal"></span>
+            <span class="meta" id="strMeta"></span>
+          </div>
+          <div id="strBlock"></div>
+
+          <div class="branch" id="branchBox">
+            <div class="br-row" data-k="eq1">
+              <span class="cond">str[i]==str[j] 且 str[i+1]≠str[j+1]</span>
+              <span class="desc">正常情况：<code>arr[i] = j+1</code>（i+1==len 也走这里）</span>
+            </div>
+            <div class="br-row" data-k="eq2">
+              <span class="cond">str[i]==str[j] 且 str[i+1]==str[j+1]</span>
+              <span class="desc"><b>优化点</b>：<code>arr[i] = arr[j]</code>，跳过无效回退</span>
+            </div>
+            <div class="br-row" data-k="ne0">
+              <span class="cond">str[i]≠str[j] 且 j==0</span>
+              <span class="desc">无从回退：<code>arr[i] = 0; i++</code></span>
+            </div>
+            <div class="br-row" data-k="ne1">
+              <span class="cond">str[i]≠str[j] 且 j&gt;0</span>
+              <span class="desc">回退 j：<code>j = arr[j-1]</code></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h">arr（next 数组，绿＝已确定）</div>
+        <div class="card-b"><div class="nextarr" id="nextArr"></div></div>
+      </div>
+      <div class="stat" id="statRow"></div>
+    </div>
+  </div>
+
+  <div class="verdict" id="verdict">—</div>
+</div>
+
+<script>
+/* ============ 用例 ============ */
+const CASES = [
+  { s:"ABABABA", label:"ABABABA", note:"用户指定：能触发优化分支" },
+  { s:"AAAAA",   label:"AAAAA",   note:"全同字符，最典型优化" },
+  { s:"ABAB",    label:"ABAB",    note:"短且有优化" },
+  { s:"ABCABCA", label:"ABCABCA", note:"混合：有回退有优化" },
+  { s:"AABAABAAA", label:"AABAABAAA", note:"较长，分支齐全" },
+];
+
+/* ============ 复刻 NextFunction_Pro ============ */
+function buildTimeline(str){
+  const len = str.length;
+  const arr = new Array(len).fill(0);
+  const steps = [];
+  let i = 1, j = 0;
+
+  const snap = () => ({ arr: arr.slice(), len });
+
+  // 初始化
+  steps.push({
+    phase:0, i:null, j:null, line:"init", kind:"init",
+    title:"arr[0] = 0;  i = 1;  j = 0",
+    text:"先置 arr[0] = 0（next[0] 恒为 0）。i 从 1 开始向后扫，j 表示「当前已匹配的前缀长度」，也用作回退指针。",
+    pfx:0, eq:null,
+    ...snap()
+  });
+
+  while (i < len){
+    // while 条件
+    steps.push({
+      phase:1, i, j, line:"while", kind:"whileOk",
+      title:"i = " + i + " < len = " + len,
+      text:"外层循环：处理位置 i=" + i + "（字符「" + str[i] + "」）。当前 j=" + j + "。",
+      pfx:j, eq:null,
+      ...snap()
+    });
+
+    const chI = str[i], chJ = str[j];
+    const eq = chI === chJ;
+    steps.push({
+      phase:2, i, j, line:"cmp", kind: eq ? "cmpOk" : "cmpBad",
+      title:"str[" + i + "]  vs  str[" + j + "]",
+      text: eq
+        ? "str[" + i + "]=「" + chI + "」 与 str[" + j + "]=「" + chJ + "」相等，进入相等分支。"
+        : "str[" + i + "]=「" + chI + "」 与 str[" + j + "]=「" + chJ + "」不等，进入不等分支。",
+      pfx:j, eq: eq,
+      ...snap()
+    });
+
+    if (eq){
+      // 相等分支：看 str[i+1] 与 str[j+1]
+      const nextI = i+1, nextJ = j+1;
+      const condA = (nextI === len) || (nextI < len && nextJ < len && str[nextI] !== str[nextJ]);
+      const condB = (nextI < len && nextJ < len && str[nextI] === str[nextJ]);
+      // 先展示判断条件
+      let condText, condLine;
+      if (nextI === len){
+        condText = "i+1 == len = " + len + "（已到末尾，没有下一个字符了）⇒ 满足「i+1==len」条件，走 arr[i] = j+1 分支。";
+        condLine = "condEnd";
+      } else if (condA){
+        condText = "比较下一个字符：str[" + nextI + "]=「" + str[nextI] + "」 与 str[" + nextJ + "]=「" + str[nextJ] + "」 不等 ⇒ 走 arr[i] = j+1 分支（下次失配时回退到 j+1 是有效的）。";
+        condLine = "condDiff";
+      } else {
+        condText = "比较下一个字符：str[" + nextI + "]=「" + str[nextI] + "」 与 str[" + nextJ + "]=「" + str[nextJ] + "」 相等 ⇒ 走优化分支 arr[i] = arr[j]（回退到 j+1 没意义，因为下次照样会失配）。";
+        condLine = "condSame";
+      }
+      steps.push({
+        phase:2, i, j, line:condLine, kind:"cond",
+        title:"看 str[i+1] 与 str[j+1]",
+        text: condText,
+        pfx:j, eq:true, lookAhead:true,
+        ...snap()
+      });
+
+      if (condA || nextI === len){
+        // arr[i] = j+1
+        arr[i] = j+1;
+        steps.push({
+          phase:3, i, j, line:"setJp1", kind:"write",
+          title:"arr[" + i + "] = j+1 = " + (j+1),
+          text:"写入 arr[" + i + "] = " + (j+1) + "。（常规 KMP 的 next 值）",
+          pfx:j, eq:true,
+          ...snap()
+        });
+      } else if (condB){
+        // arr[i] = arr[j]
+        const v = arr[j];
+        arr[i] = v;
+        steps.push({
+          phase:3, i, j, line:"setArrj", kind:"opt",
+          title:"arr[" + i + "] = arr[" + j + "] = " + v,
+          text:"优化：因为 str[" + nextI + "] == str[" + nextJ + "]，下次在 i+1 处失配时回退到 j+1 一定也失配，所以直接继承 arr[" + j + "] = " + v + "，一步跳到位。",
+          pfx:j, eq:true,
+          ...snap()
+        });
+      }
+
+      const oi = i, oj = j;
+      i++; j++;
+      steps.push({
+        phase:3, i, j, line:"ipjp", kind:"adv",
+        title:"i = " + i + ", j = " + j,
+        text:"相等分支收尾：i++、j++ ⇒ i=" + i + "、j=" + j + "。",
+        pfx:j, eq:true,
+        ...snap()
+      });
+
+    } else {
+      // 不等分支
+      if (j === 0){
+        arr[i] = 0;
+        steps.push({
+          phase:3, i, j, line:"setZero", kind:"write",
+          title:"arr[" + i + "] = 0",
+          text:"j=0 已无法再回退 ⇒ arr[" + i + "] = 0，i++ 处理下一个位置。",
+          pfx:0, eq:false,
+          ...snap()
+        });
+        i++;
+        steps.push({
+          phase:3, i, j, line:"ip", kind:"adv",
+          title:"i = " + i,
+          text:"i++ ⇒ i=" + i + "。j 保持 0。",
+          pfx:0, eq:false,
+          ...snap()
+        });
+      } else {
+        const oldJ = j;
+        const newJ = arr[j-1];
+        steps.push({
+          phase:3, i, j, line:"jback", kind:"back",
+          title:"j = arr[j-1]",
+          text:"回退：j = arr[" + (oldJ-1) + "] = " + newJ + "。i 不动，用已算出的 next 值快速跳到下一个可能匹配的前缀位置，再重新比较 str[" + i + "] 与 str[" + newJ + "]。",
+          pfx:newJ, eq:false,
+          backtrack: { from: oldJ, to: newJ },
+          ...snap()
+        });
+        j = newJ;
+        steps.push({
+          phase:3, i, j, line:"jback2", kind:"back",
+          title:"j = " + j,
+          text:"回退完成：j=" + j + "，i 仍为 " + i + "。回到 while 顶部继续比较。",
+          pfx:j, eq:false,
+          ...snap()
+        });
+      }
+    }
+  }
+
+  steps.push({
+    phase:4, i:null, j:null, line:"ret", kind:"done",
+    title:"i == len ⇒ 结束",
+    text:"i 到达 len=" + len + "，所有位置处理完毕。最终 arr = [" + arr.join(", ") + "]。",
+    pfx:null, eq:null,
+    ...snap()
+  });
+
+  return steps;
+}
+
+/* ============ 代码行（完整还原用户 C 源码，逐行独立 step id） ============ */
+/* 每条可执行语句拥有唯一 id；纯结构行（{ }）绑定到所属块的首条语句，
+   保证「播放时整段代码都能被点亮」，不再出现永远暗着的行。 */
+const CODE_DISPLAY = [
+  {id:"init0",     txt:"arr[0] = 0;"},                                       // 0
+  {id:"init1",     txt:"int i = 1;"},                                        // 1
+  {id:"init2",     txt:"int j = 0;"},                                        // 2
+  {id:"while",     txt:"while (i < len)"},                                   // 3
+  {id:"while",     txt:"{"},                                                 // 4  外层块左括号
+  {id:"cmp",       txt:"    if (str[i] == str[j])"},                         // 5
+  {id:"cmp",       txt:"    {"},                                             // 6  相等块左括号
+  {id:"condEnd",   txt:"        if (i + 1 == len || str[i + 1] != str[j + 1])"}, // 7
+  {id:"setJp1",    txt:"            arr[i] = j + 1;                       // 常规"}, // 8
+  {id:"condSame",  txt:"        else if (str[i + 1] == str[j + 1])"},        // 9
+  {id:"setArrj",   txt:"            arr[i] = arr[j];                      // 优化：跳过无效回退"}, // 10
+  {id:"ipjp",      txt:"        i++;"},                                      // 11
+  {id:"ipjp",      txt:"        j++;"},                                      // 12
+  {id:"ipjp",      txt:"    }"},                                             // 13 相等块右括号
+  {id:"setZero",   txt:"    else"},                                          // 14
+  {id:"setZero",   txt:"    {"},                                             // 15 不等块左括号
+  {id:"setZero",   txt:"        if (j == 0)"},                               // 16
+  {id:"setZero",   txt:"        {"},                                         // 17
+  {id:"setZero",   txt:"            arr[i] = 0;"},                           // 18
+  {id:"ip",        txt:"            i++;"},                                  // 19
+  {id:"specialHe", txt:"        }"},                                         // 20 j==0 块右括号（无独立步骤，绑到特殊步）
+  {id:"jback",     txt:"        else"},                                      // 21
+  {id:"jback",     txt:"        {"},                                         // 22 回退块左括号
+  {id:"jback",     txt:"            j = arr[j - 1];                       // 回退"}, // 23
+  {id:"specialHe", txt:"        }"},                                         // 24 回退块右括号
+  {id:"specialHe", txt:"    }"},                                             // 25 不等块右括号
+  {id:"specialHe", txt:"}"},                                                 // 26 外层块右括号
+  {id:"ret",       txt:"return arr;"},                                       // 27
+];
+/* 步骤 line id → 代码行 idx（1:1，除结构行共享） */
+function findDisplayIdx(lineId){
+  if (lineId === "init") return 0;      // 初始化步骤：停在第一行
+  for (let k=0;k<CODE_DISPLAY.length;k++)
+    if (CODE_DISPLAY[k].id === lineId) return k;
+  const SPEC = {
+    condDiff: 7,          // 下一字符不同 → 与 condEnd 同一条件行
+    jback2: 23,           // 回退完成步：仍停在 j = arr[j-1]
+    specialHe: 25,        // 相等分支收尾（i++/j++ 后的收括号）
+    setZeroIp: 18,        // j==0 分支写 0
+  };
+  return SPEC[lineId] !== undefined ? SPEC[lineId] : -1;
+}
+/* 这些 id 由「多行构成”，需要整段点亮 */
+const MULTI_LINE = {
+  ipjp: [11,12,13],      // i++; j++; }
+  setZero: [14,15,16,17,18],
+  jback: [21,22,23,24],
+};
+function lineCls(kind){
+  if (kind==="opt") return "onpu";
+  if (kind==="cmpBad" || kind==="back") return "onw";
+  if (kind==="cmpOk" || kind==="adv") return "on";
+  if (kind==="cond") return "onam";
+  if (kind==="write") return "onok";
+  if (kind==="done") return "onok";
+  return "on";
+}
+function curlineCls(kind){
+  if (kind==="opt") return "k-purple";
+  if (kind==="cmpBad" || kind==="back") return "k-write";
+  if (kind==="cmpOk" || kind==="adv" || kind==="write" || kind==="done") return "k-ok";
+  if (kind==="cond") return "k-amber";
+  return "";
+}
+
+/* ============ 状态 ============ */
+let cur = 0, steps = [], playing = false, speed = 1, timer = null, caseIdx = 0;
+const $ = id => document.getElementById(id);
+
+function render(){
+  const st = steps[cur];
+  if (!st) return;
+  const str = CASES[caseIdx].s, len = str.length;
+
+  $("curline").className = "curline " + curlineCls(st.kind);
+  $("curline").textContent = st.title;
+  $("why").innerHTML = st.text;
+
+  // 代码高亮（支持多行整段点亮）
+  const cls = lineCls(st.kind);
+  let onSet = new Set();
+  if (st.kind === "whileOk"){ onSet.add(3); onSet.add(4); }   // while { 两行
+  else if (st.kind === "init"){ [0,1,2].forEach(k=>onSet.add(k)); } // 初始化三行
+  else if (st.kind === "cmpOk" || st.kind === "cmpBad"){ onSet.add(5); onSet.add(6); }
+  else if (st.kind === "done" || st.line === "ret"){ onSet.add(27); }
+  else if (st.kind === "back"){ [21,22,23,24,25,26].forEach(k=>onSet.add(k)); }   // 回退块 + 收尾括号
+  else if (st.line === "ip" || st.line === "setZero"){ [14,15,16,17,18,19,20].forEach(k=>onSet.add(k)); }
+  else if (st.line === "ipjp"){ [11,12,13].forEach(k=>onSet.add(k)); }
+  else {
+    const di = findDisplayIdx(st.line);
+    if (di >= 0) onSet.add(di);
+  }
+  let html = "";
+  CODE_DISPLAY.forEach((c,k)=>{
+    const on = onSet.has(k) ? cls : "";
+    let t = c.txt.replace(/(\/\/.*)$/, m=>'<span class="cm">'+m+'</span>');
+    html += '<span class="ln '+on+'">'+t+'</span>';
+  });
+  $("codeMini").innerHTML = html;
+
+  // 箭头
+  const ag = $("arrow"), agl = $("arrowGlyph"), lab = $("arrowLab");
+  ag.className = "arrow";
+  let glyph="→", label="执行这行";
+  if (st.kind==="cmpOk"){ glyph="⇄"; label="相等"; ag.classList.add("hot"); }
+  else if (st.kind==="cmpBad"){ glyph="✕"; label="不等"; ag.classList.add("hotw"); }
+  else if (st.kind==="cond"){ glyph="?"; label="看下一个字符"; ag.classList.add("hotp"); }
+  else if (st.kind==="opt"){ glyph="⤼"; label="优化赋值"; ag.classList.add("hotp"); }
+  else if (st.kind==="write"){ glyph="↓"; label="写入 arr"; ag.classList.add("hot"); }
+  else if (st.kind==="back"){ glyph="⟲"; label="回退 j"; ag.classList.add("hotw"); }
+  else if (st.kind==="adv"){ glyph="↑"; label="i++ j++"; ag.classList.add("hot"); }
+  else if (st.kind==="done"){ glyph="✓"; label="完成"; ag.classList.add("hot"); }
+  else if (st.kind==="whileOk"){ glyph="→"; label="处理 i"; ag.classList.add("hot"); }
+  agl.textContent = glyph; lab.textContent = label;
+
+  // 指针条
+  $("pI").textContent = st.i==null ? "—" : st.i;
+  $("pJ").textContent = st.j==null ? "—" : st.j;
+  const eqBox = $("pEq");
+  if (st.i!=null && st.j!=null && st.line==="cmp"){
+    const a = str[st.i], b = str[st.j];
+    const same = a===b;
+    eqBox.innerHTML = '<span style="color:#1f2430">str['+st.i+']「'+a+'」</span> '
+      + '<span style="color:'+(same?'#0f9d58':'#e11d48')+';font-weight:800">'+(same?'==':'≠')+'</span> '
+      + '<span style="color:#1f2430">「'+b+'」str['+st.j+']</span>';
+  } else if (st.lookAhead && st.i!=null){
+    const ni = st.i+1, nj = st.j+1;
+    if (ni>=len){ eqBox.innerHTML = '<span style="color:#d97706">i+1 已越界（无下一字符）</span>'; }
+    else {
+      const a=str[ni], b = (nj<len?str[nj]:"-");
+      const same = a===b;
+      eqBox.innerHTML = '<span style="color:#1f2430">str['+ni+']「'+a+'」</span> '
+        + '<span style="color:'+(same?'#0f9d58':'#e11d48')+';font-weight:800">'+(same?'==':'≠')+'</span> '
+        + '<span style="color:#1f2430">「'+b+'」str['+nj+']</span>';
+    }
+  } else {
+    eqBox.textContent = "—";
+  }
+  $("pI").classList.remove("pulse"); $("pJ").classList.remove("pulse");
+
+  // 字符串标题
+  $("strVal").innerHTML = colorize(str, st);
+  $("strMeta").textContent = "len = " + len;
+
+  // 字符串格子
+  let sh = '<div class="strrow">';
+  for (let k=0;k<len;k++){
+    let cl = "ch";
+    if (k < st.i) cl += " done";              // 已处理
+    if (st.pfx!=null && st.pfx>0 && k < st.pfx) cl += " pfx";  // 当前匹配的前缀
+    if (st.arr[k]!==0 || k===0) cl += " filled";
+    if (st.i===k) cl += " iptr";
+    if (st.j===k && st.j!==st.i) cl += " jptr";
+    sh += '<div class="cellw"><div class="'+cl+'">'+str[k]+'</div><div class="idx">'+k+'</div></div>';
+  }
+  sh += '</div>';
+  $("strBlock").innerHTML = sh;
+
+  // 分支卡高亮
+  document.querySelectorAll(".br-row").forEach(r=>r.classList.remove("on"));
+  let bk = null;
+  if (st.line==="condEnd" || st.line==="condDiff" || st.line==="setJp1") bk="eq1";
+  else if (st.line==="condSame" || st.line==="setArrj") bk="eq2";
+  else if (st.line==="setZero") bk="ne0";
+  else if (st.line==="jback" || st.line==="jback2") bk="ne1";
+  if (bk){ const el=document.querySelector('.br-row[data-k="'+bk+'"]'); if(el) el.classList.add("on"); }
+
+  // next 数组
+  let nh = "";
+  for (let k=0;k<st.len;k++){
+    const filled = st.arr[k]!==0 || k===0;
+    const isCur = st.i===k;
+    nh += '<div class="nar '+(filled?"done":"")+' '+(isCur?"cur":"")+'">'
+      + '<div class="nv '+(filled?"filled":"")+'">'+st.arr[k]+'</div>'
+      + '<div class="ni">'+k+'</div></div>';
+  }
+  $("nextArr").innerHTML = nh;
+
+  // 状态徽标
+  let sr = "";
+  sr += '<span class="pill b">i = <b>'+(st.i==null?"—":st.i)+'</b></span>';
+  sr += '<span class="pill pu">j = <b>'+(st.j==null?"—":st.j)+'</b></span>';
+  if (st.kind==="opt") sr += '<span class="pill pu">优化赋值 arr[i]=arr[j]</span>';
+  if (st.kind==="back") sr += '<span class="pill r">回退 j = arr[j-1]</span>';
+  if (st.kind==="cmpBad") sr += '<span class="pill r">不等</span>';
+  if (st.kind==="cmpOk") sr += '<span class="pill g">相等</span>';
+  $("statRow").innerHTML = sr;
+
+  // 进度
+  $("barFill").style.width = ((cur+1)/steps.length*100) + "%";
+
+  // 结论
+  const v = $("verdict");
+  if (st.kind==="done"){
+    v.className = "verdict";
+    v.innerHTML = "✓ 结束：优化版 next = [" + st.arr.join(", ") + "]。注意它与「未优化 next」的区别 —— 例如 ABABABA 未优化是 [0,0,1,2,3,4,5]，优化后是 [0,0,0,0,0,0,5]（中间那些都被 arr[j] 提前「抹平」了）。";
+  } else {
+    v.className = "verdict warn";
+    v.innerHTML = "思路核心：相等后<b>不急着写 j+1</b>，先看 <code>str[i+1]</code> 与 <code>str[j+1]</code> —— 相同则写 <code>arr[j]</code>（优化），不同才写 <code>j+1</code>；不等时 <code>j>0</code> 就 <code>j = arr[j-1]</code> 回退。";
+  }
+
+  $("btnPrev").disabled = cur<=0;
+  $("btnNext").disabled = cur>=steps.length-1;
+}
+
+function colorize(str, st){
+  let h = "";
+  for (let k=0;k<str.length;k++){
+    const processed = k < st.i;
+    h += '<span style="color:' + (processed ? '#a9b4c6' : '#1d4fd7') + '">' + str[k] + '</span>';
+  }
+  return h;
+}
+
+/* ============ 播放控制 ============ */
+function go(d){ cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+function play(){
+  if (playing){ pause(); return; }
+  if (cur>=steps.length-1){ cur=0; render(); }
+  playing = true; $("btnPlay").textContent = "⏸ 暂停";
+  timer = setInterval(()=>{
+    if (cur>=steps.length-1){ pause(); return; }
+    go(1);
+  }, 900/speed);
+}
+function pause(){ playing=false; $("btnPlay").textContent="▶ 播放"; clearInterval(timer); }
+
+function loadCase(idx){
+  caseIdx = idx; pause();
+  steps = buildTimeline(CASES[idx].s);
+  cur = 0; render();
+  document.querySelectorAll("#cases button").forEach((b,i)=>b.classList.toggle("on", i===idx));
+}
+
+/* ============ 初始化 ============ */
+const caseBox = $("cases");
+CASES.forEach((c,i)=>{
+  const b = document.createElement("button");
+  b.textContent = c.label; b.title = c.note;
+  b.onclick = ()=>loadCase(i);
+  caseBox.appendChild(b);
+});
+$("btnPlay").onclick = play;
+$("btnPrev").onclick = ()=>{ pause(); go(-1); };
+$("btnNext").onclick = ()=>{ pause(); go(1); };
+$("btnReset").onclick = ()=>{ pause(); cur=0; render(); };
+document.querySelectorAll("#speedSeg button").forEach(b=>{
+  b.onclick = ()=>{
+    speed = parseFloat(b.dataset.sp);
+    document.querySelectorAll("#speedSeg button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");
+    if (playing){ pause(); play(); }
+  };
+});
+window.addEventListener("keydown", e=>{
+  if (e.key==="ArrowRight"){ pause(); go(1); e.preventDefault(); }
+  else if (e.key==="ArrowLeft"){ pause(); go(-1); e.preventDefault(); }
+  else if (e.key===" "){ play(); e.preventDefault(); }
+  else if (e.key==="r" || e.key==="R"){ pause(); cur=0; render(); }
+});
+loadCase(0);
+
+/* ============ 自检 ============ */
+(function selfCheck(){
+  const NEED = ["phase","i","j","line","kind","arr","len","title","text"];
+  const bad = [];
+  // 参考实现（严格照抄用户 C 代码语义，0-based）
+  function nextProRef(s){
+    const n = s.length, arr = new Array(n).fill(0);
+    arr[0] = 0;
+    let i = 1, j = 0;
+    while (i < n){
+      if (s[i] === s[j]){
+        if (i+1 === n || s[i+1] !== s[j+1]) arr[i] = j+1;
+        else if (s[i+1] === s[j+1]) arr[i] = arr[j];
+        i++; j++;
+      } else {
+        if (j === 0){ arr[i] = 0; i++; }
+        else j = arr[j-1];
+      }
+    }
+    return arr;
+  }
+  CASES.forEach((c,ci)=>{
+    const st = buildTimeline(c.s);
+    st.forEach((s,si)=>NEED.forEach(k=>{ if(!(k in s)) bad.push(`用例${ci} 第${si}步 缺 ${k}`); }));
+    const got = st[st.length-1].arr.join(",");
+    const exp = nextProRef(c.s).join(",");
+    if (got !== exp) bad.push(`用例${ci}(${c.s}) arr=[${got}] 期望 [${exp}]`);
+  });
+  if (bad.length) console.error("[自检未通过]\n"+bad.slice(0,20).join("\n"));
+  else console.log("[自检通过] 字段完整、优化 next 全部正确");
+  window.__selfCheck = bad;
+})();
+</script>
+</body>
+</html>

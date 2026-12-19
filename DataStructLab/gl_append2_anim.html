@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>广义表添加元素 · AppendTable1（统一包一层版）动画</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#fff; --ink:#1f2430; --sub:#5b6472; --line:#e3e6ec;
+    --blue:#2563eb; --blueBg:#eaf1ff; --blueBd:#d3e0ff;
+    --red:#e11d48; --redBg:#ffeef2; --green:#0f9d58; --greenBg:#e9f7ef;
+    --purple:#7c3aed; --purpleBg:#f4edff; --amber:#d97706; --amberBg:#fff5e6;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+    font-size:14px;line-height:1.55;}
+  .wrap{max-width:1240px;margin:0 auto;padding:18px 18px 34px;}
+  h1{font-size:19px;margin:0 0 3px;}
+  h1 span{font-size:13px;font-weight:400;color:var(--sub);}
+  .sub{color:var(--sub);font-size:13px;margin-bottom:14px;}
+  .sub code{background:#eef1f6;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;}
+
+  .ctrl{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:11px 13px;box-shadow:var(--shadow);margin-bottom:13px;
+    display:flex;flex-wrap:wrap;gap:9px;align-items:center;}
+  button{font-family:inherit;font-size:13px;cursor:pointer;border-radius:8px;
+    border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px;transition:.12s;}
+  button:hover{background:#f0f3f8;border-color:#cfd6e2;}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;}
+  button.primary:hover{background:#1d4fd7;}
+  button:disabled{opacity:.42;cursor:not-allowed;}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .seg button{border:none;border-radius:0;padding:6px 11px;background:#fff;}
+  .seg button.on{background:var(--blueBg);color:var(--blue);font-weight:600;}
+  .spacer{flex:1;}
+  .caselist{display:flex;gap:6px;flex-wrap:wrap;}
+  .caselist button{font-family:Consolas,monospace;font-size:12px;}
+  .caselist button.on{background:var(--blueBg);color:var(--blue);border-color:var(--blueBd);font-weight:700;}
+
+  .bar{height:5px;background:#e8ebf1;border-radius:3px;overflow:hidden;margin-bottom:13px;}
+  .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#7c3aed);transition:.2s;}
+
+  .main{display:grid;grid-template-columns:minmax(0,.92fr) 34px minmax(0,1.46fr);gap:0;align-items:start;}
+  .col{min-width:0;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:var(--shadow);overflow:hidden;}
+  .card + .card{margin-top:12px;}
+  .card-h{font-size:12px;color:var(--sub);padding:8px 12px 0;font-weight:600;letter-spacing:.3px;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .card-h .badge{font-size:10.5px;font-weight:700;color:#fff;background:var(--purple);
+    padding:1px 7px;border-radius:5px;letter-spacing:.4px;}
+  .card-b{padding:10px 12px 13px;}
+
+  .curline{font-family:Consolas,"Courier New",monospace;font-size:14px;font-weight:700;
+    padding:12px 13px;border-radius:10px;background:var(--blueBg);color:var(--blue);
+    border:1px solid var(--blueBd);word-break:break-all;min-height:48px;
+    display:flex;align-items:center;transition:.15s;}
+  .curline.k-new{background:var(--amberBg);color:var(--amber);border-color:#ffe1b8;}
+  .curline.k-write{background:var(--greenBg);color:var(--green);border-color:#c8ead6;}
+  .curline.k-link{background:var(--purpleBg);color:var(--purple);border-color:#ddc9ff;}
+  .curline.k-ret{background:var(--redBg);color:var(--red);border-color:#ffd0da;}
+  .curline.k-done{background:var(--greenBg);color:var(--green);border-color:#c8ead6;}
+  .why{margin-top:10px;font-size:12.5px;color:var(--ink);background:#fafbfd;
+    border:1px dashed #dde2ea;border-radius:9px;padding:9px 11px;min-height:62px;}
+  .why .em{color:var(--red);font-weight:600;}
+  .why .pu{color:var(--purple);font-weight:600;}
+  .why .gr{color:var(--green);font-weight:600;}
+  .why .am{color:var(--amber);font-weight:600;}
+  .why code{background:#eef1f6;padding:0 4px;border-radius:3px;font-family:Consolas,monospace;font-size:12px;}
+
+  .codebox{position:relative;max-height:344px;overflow:auto;padding:6px 4px 46px;}
+  .ln{display:block;font-family:Consolas,"Courier New",monospace;font-size:11.5px;line-height:1.46;
+    padding:0 9px 0 10px;border-radius:4px;border-left:3px solid transparent;color:#3c4453;
+    white-space:pre;transition:background .12s;}
+  .ln .cm{color:#98a2b3;font-style:italic;}
+  .ln.on{background:var(--blueBg);border-left-color:var(--blue);font-weight:700;color:var(--blue);}
+  .ln.onn{background:var(--amberBg);border-left-color:var(--amber);font-weight:700;color:var(--amber);}
+  .ln.onw{background:var(--greenBg);border-left-color:var(--green);font-weight:700;color:var(--green);}
+  .ln.onl{background:var(--purpleBg);border-left-color:var(--purple);font-weight:700;color:var(--purple);}
+  .ln.onr{background:var(--redBg);border-left-color:var(--red);font-weight:700;color:var(--red);}
+
+  .arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:130px;}
+  .arrow .glyph{font-size:25px;color:#c3cad6;transition:.15s;line-height:1;}
+  .arrow .lab{font-size:11px;color:var(--sub);margin-top:5px;text-align:center;min-height:28px;font-weight:600;}
+  .arrow.hot .glyph{color:var(--blue);}
+  .arrow.hotn .glyph{color:var(--amber);}
+  .arrow.hotl .glyph{color:var(--purple);}
+  .arrow.hotr .glyph{color:var(--red);}
+
+  .diagwrap{position:relative;overflow:auto;border-radius:8px;
+    background:linear-gradient(#fbfcfe,#fff);border:1px solid #eef1f6;}
+  .tmpmk{position:absolute;font-family:Consolas,monospace;font-size:11px;font-weight:800;
+    color:#fff;background:var(--blue);padding:1px 7px;border-radius:5px;white-space:nowrap;
+    transition:left .26s ease, top .26s ease;z-index:5;pointer-events:none;box-shadow:0 1px 4px rgba(37,99,235,.35);}
+  .tmpmk::after{content:'';position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);
+    border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--blue);}
+
+  .legend{display:flex;gap:13px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--sub);}
+  .legend i{display:inline-block;width:14px;height:11px;border-radius:3px;margin-right:5px;
+    vertical-align:middle;border:2px solid;}
+  .lg-l i{background:#fff;border-color:var(--blue);}
+  .lg-a i{background:var(--greenBg);border-color:var(--green);}
+  .lg-p i{background:var(--purpleBg);border-color:var(--purple);border-style:dashed;}
+  .lg-t i{background:var(--amberBg);border-color:var(--amber);}
+  .lg-s i{background:var(--purpleBg);border-color:#a78bfa;}
+
+  .ins{display:flex;gap:8px;padding:6px 9px;border-radius:9px;border:1px solid var(--line);
+    background:#fbfcfe;margin-bottom:5px;transition:.18s;}
+  .ins .no{flex-shrink:0;width:18px;height:18px;border-radius:50%;background:#eef1f6;color:var(--sub);
+    font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+  .ins .tx{font-size:11.5px;color:var(--sub);line-height:1.55;}
+  .ins .tx b{color:#3c4453;}
+  .ins.on{border-color:var(--purple);background:var(--purpleBg);border-width:1.5px;}
+  .ins.on .no{background:var(--purple);color:#fff;}
+  .ins.on .tx{color:#4c2f8f;} .ins.on .tx b{color:#3b1d7a;}
+  .ins .tx code{background:#eef1f6;padding:0 4px;border-radius:3px;font-family:Consolas,monospace;font-size:11px;}
+
+  .cmpbox{margin-top:8px;border:1.5px solid var(--amber);background:var(--amberBg);
+    border-radius:9px;padding:8px 10px;font-size:11.5px;color:#92580a;display:none;}
+  .cmpbox.show{display:block;animation:pop .45s ease;}
+  .cmpbox b{color:#7a4508;}
+  .cmpbox .row{display:flex;justify-content:space-between;gap:10px;font-family:Consolas,monospace;
+    padding:2px 0;}
+  .cmpbox .row .v{font-weight:800;}
+  .cmpbox .row.old .v{color:#e11d48;}
+  .cmpbox .row.new .v{color:#7c3aed;}
+
+  .vars{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;}
+  .pill{font-family:Consolas,monospace;font-size:11.5px;padding:3px 9px;border-radius:20px;
+    background:#f0f3f8;border:1px solid var(--line);color:var(--sub);}
+  .pill b{color:var(--ink);}
+  .pill.b{background:var(--blueBg);border-color:var(--blueBd);color:var(--blue);}
+  .pill.pu{background:var(--purpleBg);border-color:#ddc9ff;color:var(--purple);}
+  .pill.g{background:var(--greenBg);border-color:#c8ead6;color:var(--green);}
+  .pill.am{background:var(--amberBg);border-color:#ffe1b8;color:var(--amber);}
+  .pill.r{background:var(--redBg);border-color:#ffd0da;color:var(--red);}
+
+  .verdict{margin-top:14px;font-size:13px;padding:11px 13px;border-radius:10px;
+    background:var(--greenBg);color:#0b6b3d;border:1px solid #c8ead6;}
+  .verdict.warn{background:var(--amberBg);color:#92580a;border-color:#ffe1b8;}
+  .verdict.err{background:var(--redBg);color:#b3173c;border-color:#ffd0da;}
+  .verdict code{background:#ffffffc9;padding:1px 6px;border-radius:4px;font-family:Consolas,monospace;font-weight:700;}
+
+  @keyframes pop{0%{opacity:.15;transform:scale(.96)}100%{opacity:1;transform:scale(1)}}
+
+  @media(max-width:980px){
+    .main{grid-template-columns:1fr;}
+    .arrow{flex-direction:row;padding:8px 0;gap:10px;}
+    .arrow .lab{margin:0;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>广义表添加元素 <span>AppendTable1 —— 统一「包一层」的版本</span></h1>
+  <div class="sub">
+    这一版 <b>没有</b> <code>if (p-&gt;tag == LIST)</code> 分支：无论 p 是<b>原子</b>还是<b>子表</b>，
+    都先 <code>malloc</code> 一个 LIST，把 p 塞进它的 <code>hp</code>。所以传子表时得到的是<b>嵌套</b>，不是<b>摊平</b>。
+  </div>
+
+  <div class="ctrl">
+    <button class="primary" id="btnPlay">▶ 播放</button>
+    <button id="btnPrev">◀ 上一步</button>
+    <button id="btnNext">下一步 ▶</button>
+    <button id="btnReset">⟲ 重来</button>
+    <span style="width:1px;height:22px;background:var(--line);"></span>
+    <div class="seg" id="speedSeg">
+      <button data-sp="0.5">0.5x</button>
+      <button data-sp="1" class="on">1x</button>
+      <button data-sp="2">2x</button>
+      <button data-sp="4">4x</button>
+    </div>
+    <span class="spacer"></span>
+    <span style="font-size:12px;color:var(--sub);">场景：</span>
+    <div class="caselist" id="cases"></div>
+  </div>
+
+  <div class="bar"><i id="barFill"></i></div>
+
+  <div class="main">
+    <div class="col">
+      <div class="card">
+        <div class="card-h">① 正在执行的行 <span class="badge" id="phaseBadge">—</span></div>
+        <div class="card-b">
+          <div class="curline" id="curline">—</div>
+          <div class="why" id="why">按「播放」或「下一步」开始。</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h">完整代码（自动滚动到当前行）</div>
+        <div class="codebox" id="codeBox"></div>
+      </div>
+    </div>
+
+    <div class="arrow" id="arrow">
+      <div class="glyph" id="arrowGlyph">→</div>
+      <div class="lab" id="arrowLab"></div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <div class="card-h">② 头尾链表结构（hp 向下 / tp 向右） <span class="badge" id="branchBadge" style="background:#c3cad6;">—</span></div>
+        <div class="card-b">
+          <div class="diagwrap" id="diagwrap"></div>
+          <div class="legend">
+            <span class="lg-l"><i></i>LIST 结点（左 hp ／ 右 tp）</span>
+            <span class="lg-a"><i></i>ATOM 原子结点</span>
+            <span class="lg-p"><i></i>参数 p（还没接上）</span>
+            <span class="lg-s"><i></i>子表（p 原来的链）</span>
+            <span class="lg-t"><i></i>temp 走过</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">③ 关键点（走到哪亮到哪）</div>
+        <div class="card-b">
+          <div id="insList"></div>
+          <div class="cmpbox" id="cmpbox">
+            <div style="font-weight:700;margin-bottom:4px;">同一句代码，两版结果不同：</div>
+            <div class="row old"><span>(1 2) + (4 5)</span><span class="v">旧版(带 if) → (1 2 4 5)　摊平</span></div>
+            <div class="row new"><span>本页实现</span><span class="v">→ (1 2 (4 5))　嵌套</span></div>
+          </div>
+          <div class="vars" id="vars"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="verdict" id="verdict">—</div>
+</div>
+
+<script>
+/* ============================================================
+   场景
+============================================================ */
+const CASES = [
+  { label:'(1 2) + 原子7', table:['1','2'], p:{ kind:'ATOM', value:'7' },
+    note:'p 是原子 → hp 指向原子' },
+  { label:'(1 2) + 表(4 5)', table:['1','2'], p:{ kind:'LIST', items:['4','5'] },
+    note:'p 是子表 → hp 指向一条链，结果嵌套' },
+  { label:'NULL + 原子7', table:null, p:{ kind:'ATOM', value:'7' },
+    note:'table == NULL → 直接报错返回' },
+];
+
+const INSIGHTS = [
+  { id:'shape', t:'tp 只能指向 LIST 结点或 NULL',
+    d:'链上每个结点都必须 <code>tag = LIST</code>，元素挂在它的 <code>hp</code>。原子没有 hp/tp 字段，永远不能直接挂到 tp 上 —— 这就是「必须包一层」的由来。' },
+  { id:'unify', t:'这一版不分叉：原子、子表走同一段代码',
+    d:'<code>NewList-&gt;hp = p</code> 对两种 p 都成立，因为 <code>hp</code> 的语义是「表头元素」，本来就可以是原子、也可以是一整张子表。' },
+  { id:'nest', t:'反直觉：去掉 if 分支，结果从「摊平」变成「嵌套」',
+    d:'旧版 <code>temp-&gt;tp = p</code> 是把 p 的结点<b>摊平</b>接进链尾；这一版永远包一层，p 整体成了<b>一个子表元素</b>。<code>(1 2)+(4 5)</code> 得到 <code>(1 2 (4 5))</code>。' },
+  { id:'keep', t:'p 那条链本身没有被改动',
+    d:'<code>NewList-&gt;hp = p</code> 只是让新结点的 hp 指向 p 的链头。p 内部结构原样保留，只是现在「挂在别人的 hp 下面」了。' },
+];
+
+/* ============================================================
+   代码
+============================================================ */
+const CODE_LINES = [
+  {ids:['sig'],    t:"GLNodePtr AppendTable1(GLNodePtr table, GLNodePtr p)"},
+  {ids:['open'],   t:"{"},
+  {ids:['cmt'],    t:"    // 向列表中插入一个列表或一个元素；"},
+  {ids:['cmt'],    t:"    // 新建一个 GLNode 指针，找到最后一个列表的指针；"},
+  {ids:['null'],   t:"    if (table == NULL)"},
+  {ids:['null'],   t:"    {"},
+  {ids:['err'],    t:'        printf("Error allocating memory for new GLNode");'},
+  {ids:['err'],    t:"        return ERROR;"},
+  {ids:['null'],   t:"    }"},
+  {ids:['init'],   t:"    GLNodePtr temp = table;"},
+  {ids:['while'],  t:"    while (temp->ptr.tp != NULL)"},
+  {ids:['while'],  t:"    {"},
+  {ids:['walk'],   t:"        temp = temp->ptr.tp;"},
+  {ids:['while'],  t:"    }"},
+  {ids:['malloc'], t:"    GLNodePtr NewList = (GLNodePtr) malloc(sizeof(GLNode));"},
+  {ids:['tag'],    t:"    NewList->tag = LIST;"},
+  {ids:['hp'],     t:"    NewList->ptr.hp = p;      // p 是原子或子表，都放这儿"},
+  {ids:['tpnull'], t:"    NewList->ptr.tp = NULL;"},
+  {ids:['attach'], t:"    temp->ptr.tp = NewList;"},
+  {ids:['ret'],    t:"    return table;"},
+  {ids:['ret'],    t:"}"},
+];
+
+const PHASE_LINE = {
+  start:'cmt', nullchk:'null', err:'err', init:'init', while:'while', walk:'walk',
+  whileEnd:'while', malloc:'malloc', tag:'tag', hp:'hp', tpnull:'tpnull',
+  attach:'attach', ret:'ret', done:'ret',
+};
+const PHASE_KIND = {
+  start:'norm', nullchk:'cmp', err:'ret', init:'write', while:'loop', walk:'link',
+  whileEnd:'ok', malloc:'new', tag:'write', hp:'link', tpnull:'write',
+  attach:'link', ret:'ret', done:'done',
+};
+const PHASE_LABEL = {
+  start:'前提', nullchk:'检查', err:'报错', init:'定位', while:'走链', walk:'走链',
+  whileEnd:'找到尾巴', malloc:'新建', tag:'新建', hp:'挂元素', tpnull:'置空',
+  attach:'接上', ret:'返回', done:'完成',
+};
+
+/* ============================================================
+   时间线
+============================================================ */
+function run(ci, record){
+  const C = CASES[ci];
+  const nodes = [];
+  const steps = [];
+  let uid = 0;
+  let tempId = null, newListId = null;
+  const pIds = [];
+  let trail = [];
+
+  const mk = (type, value) => {
+    const n = { id:'n'+(uid++), type, value:(value==null?null:value), hp:null, tp:null, param:false };
+    nodes.push(n); return n;
+  };
+  const get = id => (id == null ? null : nodes.find(n => n.id === id));
+
+  const snap = o => {
+    if (!record) return;
+    steps.push(Object.assign({
+      phase:'', title:'', desc:'',
+      nodes: nodes.map(n => ({ id:n.id, type:n.type, value:n.value, hp:n.hp, tp:n.tp, param:n.param })),
+      tempId, newListId, pIds: pIds.slice(), trail: trail.slice(),
+      insight: null, result: null, pIsList: (C.p.kind === 'LIST'),
+    }, o));
+  };
+
+  /* --- 建 table --- */
+  let root = null, prev = null;
+  if (C.table){
+    C.table.forEach(v => {
+      const L = mk('LIST'); const A = mk('ATOM', v);
+      L.hp = A.id;
+      if (root == null) root = L.id;
+      if (prev != null) get(prev).tp = L.id;
+      prev = L.id;
+    });
+  }
+  /* --- 建参数 p --- */
+  let pRoot = null;
+  if (C.p.kind === 'ATOM'){
+    const a = mk('ATOM', C.p.value);
+    a.param = true; pIds.push(a.id); pRoot = a.id;
+  } else {
+    let pv = null;
+    C.p.items.forEach(v => {
+      const L = mk('LIST'); const A = mk('ATOM', v);
+      L.hp = A.id; L.param = true; A.param = true;
+      if (pRoot == null) pRoot = L.id;
+      if (pv != null) get(pv).tp = L.id;
+      pv = L.id;
+      pIds.push(L.id, A.id);
+    });
+  }
+  const dropParam = () => pIds.forEach(id => { const n = get(id); if (n) n.param = false; });
+
+  const fmt = id => {
+    const n = get(id);
+    if (!n) return 'NULL';
+    return n.type === 'ATOM' ? ('原子' + n.value) : n.id;
+  };
+
+  /* ---------- 前提 ---------- */
+  snap({ phase:'start', title:'前提：table 与参数 p',
+    desc: (C.table
+      ? `table = <b>(${C.table.join(' ')})</b> 已建好：<b>${C.table.length}</b> 个 LIST 结点用 <code>tp</code> 串起来，每个的 <code>hp</code> 挂着对应原子。`
+      : `这次传进来的 <b>table 是 NULL</b>。`)
+      + `<br>参数 p：` + (C.p.kind === 'ATOM'
+          ? `一个 <span class="pu">ATOM 原子结点</span>，值 = <b>${C.p.value}</b>。`
+          : `一条 <span class="pu">LIST 链</span>，表示子表 <b>(${C.p.items.join(' ')})</b>。`),
+    insight:'shape' });
+
+  /* ---------- NULL 分支 ---------- */
+  if (!C.table){
+    snap({ phase:'nullchk', title:'table == NULL 成立！', desc:`table 是空指针，没法追加，直接进错误分支。`, insight:'shape' });
+    snap({ phase:'err', title:'打印错误信息', desc:`<code>printf("Error allocating memory for new GLNode");</code>`, insight:'shape' });
+    snap({ phase:'err', title:'return ERROR', desc:`直接返回错误码，<span class="em">后面的建链逻辑一步都不执行</span>。
+      <br><span style="color:#98a2b3;font-size:11.5px;">（顺便：<code>return ERROR;</code> 的类型是 <code>GLNodePtr</code>，和 ERROR 宏的类型不完全匹配，严格编译会有警告。）</span>`, insight:'shape' });
+    snap({ phase:'done', title:'结束：追加失败', desc:`table 为 NULL，什么也没做。`, insight:'shape', result:null });
+    return { steps, nodes, root, pRoot };
+  }
+
+  /* ---------- 检查 NULL ---------- */
+  snap({ phase:'nullchk', title:'检查 table 是否为空',
+    desc:`table 不是 NULL（指向第一个结点 <b>${fmt(root)}</b>）⇒ 跳过错误分支。`, insight:'shape' });
+
+  /* ---------- temp = table ---------- */
+  tempId = root; trail = [root];
+  snap({ phase:'init', title:'temp = table',
+    desc:`让 <code>temp</code> 站到第一个结点上（图中蓝色 <b>temp</b> 标签）。`, insight:'shape' });
+
+  /* ---------- while 走链 ---------- */
+  let curId = root;
+  while (get(curId).tp != null){
+    snap({ phase:'while', title:'while 判断：temp->tp 不是 NULL',
+      desc:`<code>temp->tp</code> 指向 <b>${fmt(get(curId).tp)}</b>，不是 NULL ⇒ 后面还有结点，进循环。`, insight:'shape' });
+    const nx = get(curId).tp;
+    tempId = nx; trail = trail.concat([nx]);
+    snap({ phase:'walk', title:`temp 后移到 ${fmt(nx)}`,
+      desc:`<code>temp = temp->ptr.tp;</code> —— temp 走到下一个结点。`, insight:'shape' });
+    curId = nx;
+  }
+  snap({ phase:'whileEnd', title:'temp->tp == NULL ⇒ 退出循环',
+    desc:`<b>${fmt(curId)}</b> 的 <code>tp</code> 是 NULL，说明它就是<b>最后一个结点</b>，temp 停在这里。
+          <br>注意：最后一个<b>结点</b> ≠ 最后一个<b>元素</b> —— 元素在结点的 <code>hp</code> 里，而接链的位置是 <code>tp</code>。`, insight:'shape' });
+
+  /* ---------- 统一包一层 ---------- */
+  const NL = mk('LIST');
+  newListId = NL.id;
+  snap({ phase:'malloc', title:'malloc 出 NewList',
+    desc:`<span class="am">注意：这里<b>不分</b> p 是原子还是子表</span> —— 一律新建一个 LIST 结点。
+          <br>因为 <code>temp->tp</code> <span class="em">只能指向 LIST 结点</span>，包一层是唯一通用的做法。`,
+    insight:'unify' });
+  snap({ phase:'tag', title:'NewList->tag = LIST', desc:`新结点的 tag 设成 LIST。`, insight:'unify' });
+
+  get(NL.id).hp = pRoot;
+  dropParam();
+  snap({ phase:'hp', title:'NewList->hp = p',
+    desc: C.p.kind === 'ATOM'
+      ? `把原子 <b>${fmt(pRoot)}</b> 放进新结点的 <code>hp</code>（表头位置）—— hp 允许指向原子。`
+      : `把 p 的链头 <b>${fmt(pRoot)}</b> 放进新结点的 <code>hp</code> —— hp 也允许指向<b>一整张子表</b>。
+         <br>于是 <span class="pu">(${C.p.items.join(' ')})</span> 整体成为新结点的一个元素，<b>而不是被摊平</b>。`,
+    insight:'unify' });
+
+  get(NL.id).tp = null;
+  snap({ phase:'tpnull', title:'NewList->tp = NULL',
+    desc:`新结点自己就是一张只含一个元素的表，尾部是 NULL。
+          <br><span style="color:#98a2b3;">这行不能省：<code>malloc</code> 不会把内存清零，若忘了置 NULL，下次再追加时
+          <code>while (temp-&gt;tp != NULL)</code> 会顺着野指针一路跑飞。</span>`, insight:'keep' });
+
+  get(curId).tp = NL.id;
+  snap({ phase:'attach', title:'temp->tp = NewList  接上',
+    desc:`<code>temp->ptr.tp = NewList;</code> —— 新结点接到链尾。整条链又符合形状约束了：
+          每个结点都是 LIST，元素都在 hp 里。`, insight:'keep' });
+
+  /* ---------- return ---------- */
+  snap({ phase:'ret', title:'return table',
+    desc:`返回的还是原来那个 <code>table</code> 指针 —— <b>指针没变，但链已经被就地改长</b>。
+          <br><span style="color:#98a2b3;">（原地修改，别被「返回值没变」误导。）</span>`, insight:'keep' });
+
+  /* ---------- 完成 ---------- */
+  const nestedStr = nested(nodes, root);
+  snap({ phase:'done', title:`完成：${nestedStr}`, result:nestedStr,
+    desc: C.p.kind === 'ATOM'
+      ? `原子 <b>${C.p.value}</b> 被包成一个单元素表，挂在链尾。`
+      : `子表 <b>(${C.p.items.join(' ')})</b> 整体被包成一个元素 —— 结果是 <span class="pu">${nestedStr}</span>。
+         <br><span class="em">如果换成带 if (p-&gt;tag == LIST) 的旧版，这里会摊平成 (${C.table.concat(C.p.items).join(' ')})。</span>`,
+    insight: C.p.kind === 'LIST' ? 'nest' : 'unify' });
+
+  return { steps, nodes, root, pRoot };
+}
+
+/* ============================================================
+   嵌套表示法
+============================================================ */
+function nested(nodes, rootId){
+  const map = {}; nodes.forEach(n => map[n.id] = n);
+  function elems(id){
+    const out = [];
+    while (id != null && map[id]){ const n = map[id]; out.push(elem(n.hp)); id = n.tp; }
+    return out;
+  }
+  function elem(h){
+    if (h == null) return 'ε';
+    const n = map[h];
+    return n.type === 'ATOM' ? String(n.value) : '(' + elems(h).join(' ') + ')';
+  }
+  if (rootId == null) return '()';
+  return '(' + elems(rootId).join(' ') + ')';
+}
+
+/* ============================================================
+   布局：支持嵌套子表（链优先，遇 hp 为 LIST 递归下挂）
+============================================================ */
+const COL_W = 120, ROW_H = 88, PAD = 30;
+const LW = 78, LH = 46, AW = 46, AH = 44;
+
+function computeLayout(nodes, rootId, pRoot){
+  const map = {}; nodes.forEach(n => map[n.id] = n);
+  const pos = {};
+  function subW(id){
+    if (id == null || !map[id]) return 0;
+    const n = map[id];
+    if (n.type === 'ATOM') return 1;
+    return (n.hp != null && map[n.hp]) ? chainW(n.hp) : 1;
+  }
+  function chainW(id){
+    let w = 0;
+    while (id != null && map[id]){ w += subW(id); id = map[id].tp; }
+    return w;
+  }
+  function placeChain(id, x, y){
+    let cx = x;
+    while (id != null && map[id]){
+      pos[id] = { x:cx, y };
+      const n = map[id];
+      if (n.hp != null && map[n.hp]) placeChain(n.hp, cx, y + 1);
+      cx += subW(id);
+      id = n.tp;
+    }
+    return cx;
+  }
+  if (rootId != null) placeChain(rootId, 0, 0);
+  else if (pRoot != null) placeChain(pRoot, 0, 0);
+  nodes.forEach(n => { if (!pos[n.id]) pos[n.id] = { x:0, y:0 }; });
+  let maxX = 0, maxY = 0;
+  Object.keys(pos).forEach(k => { if (pos[k].x > maxX) maxX = pos[k].x; if (pos[k].y > maxY) maxY = pos[k].y; });
+  return { pos, cols: maxX + 1, rows: maxY + 1, map };
+}
+
+function boxOf(p, type){
+  const cx = PAD + p.x * COL_W + COL_W / 2;
+  const cy = PAD + p.y * ROW_H + ROW_H / 2;
+  const w = type === 'ATOM' ? AW : LW, h = type === 'ATOM' ? AH : LH;
+  return { cx, cy, w, h, l:cx-w/2, r:cx+w/2, t:cy-h/2, b:cy+h/2 };
+}
+
+/* 哪些结点是「被 hp 指向的子表头」 */
+function subHeads(nodes){
+  const map = {}; nodes.forEach(n => map[n.id] = n);
+  const s = new Set();
+  nodes.forEach(n => { if (n.hp != null && map[n.hp] && map[n.hp].type === 'LIST') s.add(n.hp); });
+  return s;
+}
+
+function renderTree(nodes, layout, st){
+  const map = {}; nodes.forEach(n => map[n.id] = n);
+  const pos = layout.pos;
+  const trail = new Set(st.trail || []);
+  const subs = subHeads(nodes);
+  const maxCol = Math.max(1, layout.cols);
+  const maxRow = Math.max(1, layout.rows);
+  const W = PAD * 2 + maxCol * COL_W + 44;
+  const H = PAD * 2 + maxRow * ROW_H;
+  let g = '';
+
+  /* 连线 */
+  nodes.forEach(n => {
+    const p = pos[n.id]; if (!p || n.type !== 'LIST') return;
+    const b = boxOf(p, 'LIST');
+    // hp
+    if (n.hp != null && map[n.hp] && pos[n.hp]){
+      const t = boxOf(pos[n.hp], map[n.hp].type);
+      const x1 = b.cx - b.w/4, y1 = b.b;
+      const x2 = t.cx, y2 = t.t - 16;
+      const hot = (n.id === st.tempId || n.id === st.newListId);
+      g += `<path d="M${x1} ${y1} C${x1} ${y1+20} ${x2} ${y2-20} ${x2} ${y2}" fill="none"
+        stroke="${hot ? '#d97706' : '#c3cad6'}" stroke-width="${hot ? 2.2 : 1.6}" marker-end="url(#arw)"/>`;
+    }
+    // tp
+    if (n.tp != null && map[n.tp] && pos[n.tp]){
+      const t = boxOf(pos[n.tp], map[n.tp].type);
+      const x1 = b.r, y1 = b.cy, x2 = t.l - 6, y2 = t.cy;
+      const hot = (n.id === st.tempId || n.id === st.newListId || trail.has(n.id));
+      g += `<path d="M${x1} ${y1} L${x2} ${y2}" fill="none"
+        stroke="${hot ? '#d97706' : '#c3cad6'}" stroke-width="${hot ? 2.2 : 1.6}" marker-end="url(#arw)"/>`;
+    } else if (n.tp == null){
+      const x1 = b.r, y1 = b.cy;
+      g += `<path d="M${x1} ${y1} L${x1+14} ${y1}" stroke="#c3cad6" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <circle cx="${x1+18}" cy="${y1}" r="2.6" fill="#c3cad6"/>
+        <text x="${x1+23}" y="${y1+3.5}" font-family="Consolas,monospace" font-size="9" fill="#98a2b3">NULL</text>`;
+    }
+  });
+
+  /* 结点 */
+  nodes.forEach(n => {
+    const p = pos[n.id]; if (!p) return;
+    const b = boxOf(p, n.type);
+    const isNL = (n.id === st.newListId);
+    const isParam = n.param;
+    const isSub = subs.has(n.id);
+    const onTrail = trail.has(n.id);
+    if (n.type === 'ATOM'){
+      const fill = isNL ? '#fff5e6' : (isParam ? '#f4edff' : '#e9f7ef');
+      const stroke = isNL ? '#d97706' : (isParam ? '#7c3aed' : '#0f9d58');
+      g += `<g>
+        <rect x="${b.l}" y="${b.t}" width="${b.w}" height="${b.h}" rx="9"
+          fill="${fill}" stroke="${stroke}" stroke-width="2.2" ${isParam?'stroke-dasharray="5 3"':''}/>
+        <text x="${b.cx}" y="${b.cy+7}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="20" font-weight="800" fill="${isNL?'#d97706':(isParam?'#7c3aed':'#0b6b3d')}">${n.value}</text>
+        ${isParam ? `<text x="${b.cx}" y="${b.b+13}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="10" fill="#7c3aed">p</text>` : ''}
+      </g>`;
+    } else {
+      const isT = (n.id === st.tempId);
+      let fill = '#fff', stroke = '#2563eb';
+      if (isNL){ fill = '#fff5e6'; stroke = '#d97706'; }
+      else if (isParam){ fill = '#faf6ff'; stroke = '#a78bfa'; }
+      else if (isSub){ fill = '#faf6ff'; stroke = '#7c3aed'; }
+      else if (onTrail){ fill = '#fffbf0'; stroke = '#2563eb'; }
+      const sw = (isNL || isT) ? 2.8 : 2.2;
+      g += `<g>
+        <rect x="${b.l}" y="${b.t}" width="${b.w}" height="${b.h}" rx="7"
+          fill="${fill}" stroke="${stroke}" stroke-width="${sw}" ${isParam?'stroke-dasharray="5 3"':''}/>
+        <line x1="${b.cx}" y1="${b.t}" x2="${b.cx}" y2="${b.b}"
+          stroke="${isParam?'#ddd0fa':(isSub?'#ddd0fa':'#d3e0ff')}" stroke-width="1.4"/>
+        <text x="${b.cx-b.w/4}" y="${b.cy+4}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="11.5" font-weight="700" fill="${isParam?'#a78bfa':(isSub?'#7c3aed':'#2563eb')}">hp</text>
+        <text x="${b.cx+b.w/4}" y="${b.cy+4}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="11.5" font-weight="700" fill="${isParam?'#a78bfa':(isSub?'#7c3aed':'#2563eb')}">tp</text>
+        <text x="${b.cx}" y="${b.t-5}" text-anchor="middle" font-family="Consolas,monospace"
+          font-size="9.5" fill="${isParam?'#a78bfa':'#98a2b3'}">${isParam?'p':n.id}</text>
+        ${(!isParam && isSub) ? `<text x="${b.cx}" y="${b.b+13}" text-anchor="middle"
+          font-family="PingFang SC,sans-serif" font-size="9.5" font-weight="700" fill="#7c3aed">子表</text>` : ''}
+      </g>`;
+    }
+  });
+
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
+      orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#98a2b3"/></marker></defs>${g}</svg>`;
+}
+
+/* ============================================================
+   渲染
+============================================================ */
+let cur = 0, steps = [], playing = false, speed = 1, timer = null, caseIdx = 0;
+let LAYOUT = null;
+const $ = id => document.getElementById(id);
+
+function buildCode(){
+  let html = '';
+  CODE_LINES.forEach((c, k) => {
+    let t = c.t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    t = t.replace(/(\/\/.*)$/, m => '<span class="cm">' + m + '</span>');
+    html += `<span class="ln" id="L${k}">${t}</span>`;
+  });
+  $('codeBox').innerHTML = html;
+}
+buildCode();
+
+function hi(id){
+  const r = [];
+  for (let k = 0; k < CODE_LINES.length; k++) if (CODE_LINES[k].ids.includes(id)) r.push(k);
+  return r.map(k => [k, CODE_LINES[k].ids.length]).sort((a,b)=>a[1]-b[1]).map(p=>p[0]);
+}
+function lineCls(kind){
+  if (kind === 'new') return 'onn';
+  if (kind === 'write' || kind === 'ok' || kind === 'done') return 'onw';
+  if (kind === 'link' || kind === 'loop') return 'onl';
+  if (kind === 'ret' || kind === 'invalid') return 'onr';
+  return 'on';
+}
+function curCls(kind){
+  if (kind === 'new') return 'k-new';
+  if (kind === 'write' || kind === 'ok' || kind === 'done') return 'k-write';
+  if (kind === 'link' || kind === 'loop') return 'k-link';
+  if (kind === 'ret' || kind === 'invalid') return 'k-ret';
+  return '';
+}
+
+function render(){
+  const st = steps[cur]; if (!st) return;
+
+  /* ① */
+  const idxs = hi(PHASE_LINE[st.phase] || 'sig');
+  const cls = lineCls(PHASE_KIND[st.phase] || 'norm');
+  $('curline').className = 'curline ' + curCls(PHASE_KIND[st.phase] || 'norm');
+  $('curline').textContent = idxs.length ? CODE_LINES[idxs[0]].t : (st.title || '—');
+  $('why').innerHTML = st.desc;
+  $('phaseBadge').textContent = PHASE_LABEL[st.phase] || st.phase;
+
+  document.querySelectorAll('#codeBox .ln').forEach(el => el.className = 'ln');
+  idxs.forEach(k => { const el = $('L' + k); if (el) el.className = 'ln ' + cls; });
+  if (idxs.length){
+    const el = $('L' + idxs[0]), box = $('codeBox');
+    if (el && box){
+      const top = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2;
+      box.scrollTop = Math.max(0, top);
+    }
+  }
+
+  /* 箭头 */
+  const ag = $('arrow'); ag.className = 'arrow';
+  const kd = PHASE_KIND[st.phase] || 'norm';
+  let gl = '→', la = '执行';
+  if (kd === 'link' || kd === 'loop'){ gl = '⇥'; la = '挂链'; ag.classList.add('hotl'); }
+  else if (kd === 'new'){ gl = '＋'; la = 'malloc'; ag.classList.add('hotn'); }
+  else if (kd === 'ret'){ gl = '↑'; la = '返回'; ag.classList.add('hotr'); }
+  else if (kd === 'write'){ gl = '='; la = '赋值'; ag.classList.add('hot'); }
+  else if (kd === 'ok'){ gl = '✓'; la = '条件成立'; ag.classList.add('hot'); }
+  else if (kd === 'done'){ gl = '★'; la = '完成'; ag.classList.add('hot'); }
+  $('arrowGlyph').textContent = gl; $('arrowLab').textContent = la;
+
+  /* ② */
+  const wrap = $('diagwrap');
+  if (st.nodes && st.nodes.length){
+    wrap.innerHTML = renderTree(st.nodes, LAYOUT, st);
+    if (st.tempId){
+      const tp = LAYOUT.pos[st.tempId];
+      const tn = st.nodes.find(n => n.id === st.tempId);
+      if (tp && tn){
+        const b = boxOf(tp, tn.type);
+        const mk2 = document.createElement('div');
+        mk2.className = 'tmpmk';
+        mk2.textContent = 'temp';
+        mk2.style.left = (b.cx - 22) + 'px';
+        mk2.style.top = (b.t - 26) + 'px';
+        wrap.appendChild(mk2);
+      }
+    }
+  } else {
+    wrap.innerHTML = '<div style="padding:26px;text-align:center;color:#98a2b3;font-size:12.5px;">table 是 NULL</div>';
+  }
+  const bd = $('branchBadge');
+  bd.textContent = st.pIsList ? 'p = 子表' : 'p = 原子';
+  bd.style.background = st.pIsList ? '#7c3aed' : '#d97706';
+
+  /* ③ */
+  let ih = '';
+  INSIGHTS.forEach((o, i) => {
+    ih += `<div class="ins ${st.insight === o.id ? 'on' : ''}">
+      <div class="no">${i+1}</div><div class="tx"><b>${o.t}</b><br>${o.d}</div></div>`;
+  });
+  $('insList').innerHTML = ih;
+
+  const showCmp = st.pIsList && ['hp','tpnull','attach','ret','done'].includes(st.phase);
+  $('cmpbox').className = 'cmpbox' + (showCmp ? ' show' : '');
+
+  const vn = id => { if (!id) return '—'; const n = st.nodes.find(x => x.id === id); return n ? (n.type === 'ATOM' ? '原子'+n.value : id) : '—'; };
+  let vh = `<span class="pill b">table → <b>${st.nodes.filter(n=>!n.param&&n.type==='LIST').length ? st.nodes.filter(n=>!n.param&&n.type==='LIST')[0].id : 'NULL'}</b></span>`;
+  vh += `<span class="pill pu">p → <b>${st.pIds.length ? st.pIds[0] : '—'}</b></span>`;
+  vh += `<span class="pill am">temp → <b>${vn(st.tempId)}</b></span>`;
+  vh += `<span class="pill g">NewList → <b>${st.newListId || '—'}</b></span>`;
+  $('vars').innerHTML = vh;
+
+  /* 进度 + 结论 */
+  $('barFill').style.width = ((cur + 1) / steps.length * 100) + '%';
+  const v = $('verdict');
+  if (st.phase === 'done'){
+    if (st.result){
+      v.className = 'verdict';
+      v.innerHTML = `结果：<code>${st.result}</code>。返回的仍是原来的 table 指针，但链已被就地改长。`;
+    } else {
+      v.className = 'verdict err';
+      v.innerHTML = `结束：table 为 NULL，<b>追加失败</b>，直接返回错误。`;
+    }
+  } else {
+    v.className = 'verdict warn';
+    v.innerHTML = st.pIsList
+      ? `关键：这一版<b>永远包一层</b>。所以传子表时，<code>NewList-&gt;hp = p</code> 让整条子表成为一个元素 —— 结果是<b>嵌套</b>，
+         不是旧版那种把元素摊平的 <code>(1 2 4 5)</code>。`
+      : `关键：<code>tp</code> 只能指向 <b>LIST 结点或 NULL</b>，而 <code>hp</code> 既可以指原子、也可以指子表。
+         所以「先 malloc 一个 LIST，再把 p 放进 hp」能把两种 p 统一处理。`;
+  }
+
+  $('btnPrev').disabled = cur <= 0;
+  $('btnNext').disabled = cur >= steps.length - 1;
+}
+
+/* ============================================================
+   播放控制
+============================================================ */
+function go(d){ cur = Math.max(0, Math.min(steps.length - 1, cur + d)); render(); }
+function play(){
+  if (playing){ pause(); return; }
+  if (cur >= steps.length - 1){ cur = 0; render(); }
+  playing = true; $('btnPlay').textContent = '⏸ 暂停';
+  timer = setInterval(() => { if (cur >= steps.length - 1){ pause(); return; } go(1); }, 900 / speed);
+}
+function pause(){ playing = false; $('btnPlay').textContent = '▶ 播放'; clearInterval(timer); }
+
+function loadCase(idx){
+  caseIdx = idx; pause();
+  const dry = run(idx, false);
+  LAYOUT = computeLayout(dry.nodes, dry.root, dry.pRoot);
+  steps = run(idx, true).steps;
+  cur = 0; render();
+  document.querySelectorAll('#cases button').forEach((b, i) => b.classList.toggle('on', i === idx));
+}
+
+/* ============================================================
+   初始化
+============================================================ */
+const caseBox = $('cases');
+CASES.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.textContent = c.label; b.title = c.note;
+  b.onclick = () => loadCase(i);
+  caseBox.appendChild(b);
+});
+$('btnPlay').onclick = play;
+$('btnPrev').onclick = () => { pause(); go(-1); };
+$('btnNext').onclick = () => { pause(); go(1); };
+$('btnReset').onclick = () => { pause(); cur = 0; render(); };
+document.querySelectorAll('#speedSeg button').forEach(b => {
+  b.onclick = () => {
+    speed = parseFloat(b.dataset.sp);
+    document.querySelectorAll('#speedSeg button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    if (playing){ pause(); play(); }
+  };
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight'){ pause(); go(1); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft'){ pause(); go(-1); e.preventDefault(); }
+  else if (e.key === ' '){ play(); e.preventDefault(); }
+  else if (e.key === 'r' || e.key === 'R'){ pause(); cur = 0; render(); }
+});
+loadCase(0);
+
+/* 调试钩子 */
+window.__dbg = {
+  setCase: i => loadCase(i),
+  len: () => steps.length, cur: () => cur,
+  phase: () => steps[cur].phase, title: () => steps[cur].title,
+  goto: n => { pause(); cur = Math.max(0, Math.min(steps.length - 1, n)); render(); return cur; }
+};
+
+/* ============================================================
+   自检
+============================================================ */
+(function selfCheck(){
+  const bad = [];
+
+  CASES.forEach((C, ci) => {
+    const sim = run(ci, false);
+    const got = sim.root == null ? null : nested(sim.nodes, sim.root);
+
+    let exp;
+    if (!C.table) exp = null;
+    else if (C.p.kind === 'ATOM') exp = '(' + C.table.concat([C.p.value]).join(' ') + ')';
+    else exp = '(' + C.table.concat(['(' + C.p.items.join(' ') + ')']).join(' ') + ')';   // 嵌套！
+    if (exp !== null && got !== exp) bad.push(`用例${ci} 结果 ${got} ≠ 期望 ${exp}`);
+
+    /* 结构合法性（最终） */
+    const map = {}; sim.nodes.forEach(n => map[n.id] = n);
+    if (sim.root != null){
+      let id = sim.root, g = 0;
+      while (id != null && g++ < 100){
+        const n = map[id];
+        if (!n){ bad.push(`用例${ci} 断链`); break; }
+        if (n.type !== 'LIST') bad.push(`用例${ci} tp 链上出现 ATOM`);
+        if (n.hp == null) bad.push(`用例${ci} 结点 ${id} 没有 hp`);
+        id = n.tp;
+      }
+      if (g >= 100) bad.push(`用例${ci} tp 链疑似成环`);
+    }
+
+    /* 逐帧不变量：tp 只能指向 LIST；hp 必须存在（链上结点） */
+    const st = run(ci, true).steps;
+    st.forEach((s, si) => {
+      const m2 = {}; s.nodes.forEach(n => m2[n.id] = n);
+      s.nodes.forEach(n => {
+        if (n.tp != null){
+          const t = m2[n.tp];
+          if (!t) bad.push(`用例${ci} 第${si}步 tp 指向不存在`);
+          else if (t.type !== 'LIST') bad.push(`用例${ci} 第${si}步 tp 指向 ATOM（${n.id}->${n.tp}）`);
+        }
+      });
+      if (!PHASE_LINE[s.phase]) bad.push(`用例${ci} 第${si}步 phase=${s.phase} 未映射`);
+      if (!s.title || !s.desc) bad.push(`用例${ci} 第${si}步 空标题/说明`);
+    });
+  });
+
+  /* 关键对比：同一输入，本版与「带 if 分支」的旧版结果必须不同 */
+  const C2 = CASES[1];
+  const sim2 = run(1, false);
+  const nestRes = nested(sim2.nodes, sim2.root);
+  const flatRes = '(' + C2.table.concat(C2.p.items).join(' ') + ')';
+  if (nestRes === flatRes) bad.push('子表用例的结果应与旧版「摊平」不同，但两者相同');
+
+  window.__report = {
+    bad,
+    results: CASES.map((C, ci) => {
+      const s = run(ci, false);
+      return C.label + '  →  ' + (s.root == null ? 'ERROR' : nested(s.nodes, s.root));
+    }),
+    compare: { 嵌套: nestRes, 摊平: flatRes },
+    layers: CASES.map((C, ci) => { const s = run(ci, false); return computeLayout(s.nodes, s.root, s.pRoot).rows; })
+  };
+  if (bad.length) console.error('[自检未通过]\n' + bad.join('\n'));
+  else console.log('[自检通过]');
+})();
+</script>
+</body>
+</html>

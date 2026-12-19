@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BF 蛮力法·模式串匹配动画演示</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#1f2430; --sub:#5b6472;
+    --line:#e3e6ec; --blue:#2563eb; --blueBg:#eaf1ff;
+    --red:#e11d48; --redBg:#ffeef2; --green:#0f9d58; --greenBg:#e9f7ef;
+    --purple:#7c3aed; --amber:#d97706; --amberBg:#fff5e6;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+    font-size:14px; line-height:1.55;
+  }
+  .wrap{max-width:1220px; margin:0 auto; padding:18px 18px 34px;}
+  h1{font-size:19px; margin:0 0 3px;}
+  .sub{color:var(--sub); font-size:13px; margin-bottom:14px;}
+  .sub b{color:var(--ink);}
+  .sub code{background:#eef1f6; padding:1px 5px; border-radius:4px; font-family:"Consolas",monospace;}
+
+  /* 控制栏 */
+  .ctrl{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:11px 13px; box-shadow:var(--shadow); margin-bottom:13px;
+    display:flex; flex-wrap:wrap; gap:9px; align-items:center;
+  }
+  button{
+    font-family:inherit; font-size:13px; cursor:pointer; border-radius:8px;
+    border:1px solid var(--line); background:#fff; color:var(--ink);
+    padding:6px 12px; transition:.12s;
+  }
+  button:hover{background:#f0f3f8; border-color:#cfd6e2;}
+  button.primary{background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600;}
+  button.primary:hover{background:#1d4fd7;}
+  button:disabled{opacity:.42; cursor:not-allowed;}
+  .seg{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden;}
+  .seg button{border:none; border-radius:0; padding:6px 11px; background:#fff;}
+  .seg button.on{background:var(--blueBg); color:var(--blue); font-weight:600;}
+  .spacer{flex:1;}
+  .caselist{display:flex; gap:6px; flex-wrap:wrap;}
+  .caselist button{font-family:"Consolas",monospace; letter-spacing:.4px; font-size:12px;}
+  .caselist button.on{background:var(--blueBg); color:var(--blue); border-color:#d3e0ff; font-weight:700;}
+
+  /* 进度条 */
+  .bar{height:5px; background:#e8ebf1; border-radius:3px; overflow:hidden; margin-bottom:13px;}
+  .bar > i{display:block; height:100%; width:0; background:linear-gradient(90deg,#3b82f6,#7c3aed); transition:.2s;}
+
+  /* 主区：左右对照 */
+  .main{display:grid; grid-template-columns:minmax(0,1fr) 44px minmax(0,1.35fr); gap:0; align-items:start;}
+  .col{min-width:0;}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    box-shadow:var(--shadow); overflow:hidden;
+  }
+  .card + .card{margin-top:12px;}
+  .card-h{
+    font-size:12px; color:var(--sub); padding:8px 12px 0; font-weight:600; letter-spacing:.3px;
+  }
+  .card-b{padding:10px 12px 13px;}
+
+  /* 左栏：当前行 */
+  .curline{
+    font-family:"Consolas","Courier New",monospace; font-size:18px; font-weight:700;
+    padding:13px 14px; border-radius:10px; background:var(--blueBg); color:var(--blue);
+    border:1px solid #d3e0ff; word-break:break-all; min-height:54px;
+    display:flex; align-items:center; transition:.15s;
+  }
+  .curline.k-write{background:var(--redBg); color:var(--red); border-color:#ffd0da;}
+  .curline.k-ok{background:var(--greenBg); color:var(--green); border-color:#c8ead6;}
+  .curline.k-amber{background:var(--amberBg); color:var(--amber); border-color:#ffe1b8;}
+  .why{
+    margin-top:10px; font-size:13px; color:var(--ink); background:#fafbfd;
+    border:1px dashed #dde2ea; border-radius:9px; padding:9px 11px; min-height:44px;
+  }
+  .why b{color:var(--blue);}
+  .why .em{color:var(--red); font-weight:600;}
+
+  /* 代码 */
+  pre.code{
+    margin:0; padding:10px 6px; font-family:"Consolas","Courier New",monospace;
+    font-size:12.5px; line-height:1.62; overflow-x:auto;
+  }
+  .ln{display:block; padding:1px 9px 1px 10px; border-radius:5px; border-left:3px solid transparent; color:#3c4453; white-space:pre;}
+  .ln .cm{color:#98a2b3;}
+  .ln.on{background:var(--blueBg); border-left-color:var(--blue); font-weight:700; color:var(--blue);}
+  .ln.onw{background:var(--redBg); border-left-color:var(--red); font-weight:700; color:var(--red);}
+  .ln.onok{background:var(--greenBg); border-left-color:var(--green); font-weight:700; color:var(--green);}
+  .ln.onam{background:var(--amberBg); border-left-color:var(--amber); font-weight:700; color:var(--amber);}
+
+  /* 箭头 */
+  .arrow{display:flex; flex-direction:column; align-items:center; justify-content:center; padding-top:110px;}
+  .arrow .glyph{font-size:26px; color:#c3cad6; transition:.15s; line-height:1;}
+  .arrow .lab{font-size:11px; color:var(--sub); margin-top:5px; text-align:center; min-height:28px; font-weight:600;}
+  .arrow.hot .glyph{color:var(--blue);}
+  .arrow.hotw .glyph{color:var(--red);}
+
+  /* 状态横幅 */
+  .banner{
+    display:flex; align-items:stretch; gap:0; margin-bottom:11px;
+    background:linear-gradient(100deg,#f3f6ff,#fafbff); border:1px solid #d9e2f7;
+    border-radius:10px; padding:8px 0; overflow:hidden;
+  }
+  .bn-item{flex:1; padding:0 13px; text-align:center; border-right:1px solid #e3e6ec; min-width:0;}
+  .bn-item:last-child{border-right:none; flex:1.5;}
+  .bn-label{font-size:11px; color:var(--sub); font-weight:600; white-space:nowrap;}
+  .bn-num{
+    font-family:"Consolas",monospace; font-size:26px; font-weight:800; line-height:1.15;
+    color:var(--blue); transition:.16s; display:inline-block;
+  }
+  .bn-num.pulse{animation:bpulse .42s ease;}
+  @keyframes bpulse{0%{transform:scale(1.5)}60%{transform:scale(.94)}100%{transform:scale(1)}}
+  .bn-str{
+    font-family:"Consolas",monospace; font-size:19px; font-weight:800;
+    color:var(--amber); letter-spacing:2px; margin-top:2px;
+  }
+
+  /* 对齐块 */
+  .blocks{margin-top:10px; padding-top:9px; border-top:1px dashed #e3e6ec;}
+  .rangebox{
+    display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+    margin:10px 0 0; padding:8px 12px; border-radius:9px;
+    background:#fbfcfe; border:1px solid #e7ebf2; font-size:12.5px;
+  }
+  .rangebox .rl{color:var(--sub); font-weight:600;}
+  .rngchip{
+    font-family:"Consolas",monospace; font-size:13px; font-weight:700;
+    padding:3px 9px; border-radius:6px; white-space:nowrap;
+  }
+  .rngchip.s{background:var(--blueBg); color:var(--blue); border:1px solid #c9dbff;}
+  .rngchip.t{background:#f3ecff; color:var(--purple); border:1px solid #ddc9ff;}
+  .rangebox .lnk{color:#c3cad6; font-weight:700;}
+
+  /* 右栏 */
+  /* 主串 / 模式串 标题条 */
+  .strhead{
+    display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+    padding:7px 11px; margin:0 0 8px; border-radius:9px;
+    background:linear-gradient(100deg,#eef4ff,#f7faff); border:1px solid #d3e0ff;
+  }
+  .strhead.t{background:linear-gradient(100deg,#f6f0ff,#fbf8ff); border-color:#ddc9ff;}
+  .strhead .tag{
+    font-size:11px; font-weight:700; color:#fff; background:var(--blue);
+    padding:2px 9px; border-radius:5px; letter-spacing:.5px;
+  }
+  .strhead.t .tag{background:var(--purple);}
+  .strhead .val{
+    font-family:"Consolas",monospace; font-size:17px; font-weight:800;
+    color:var(--blue); letter-spacing:2px;
+  }
+  .strhead.t .val{color:var(--purple);}
+  .strhead .meta{font-size:11.5px; color:var(--sub); margin-left:auto;}
+
+  .strrow{display:flex; gap:4px; align-items:flex-start; justify-content:flex-start; flex-wrap:nowrap; padding:2px 0;}
+  .cellw{position:relative; display:flex; flex-direction:column; align-items:center; gap:2px;}
+  .ch{
+    width:38px; height:42px; border-radius:8px; border:2px solid #cfd6e2; background:#fff;
+    display:flex; align-items:center; justify-content:center; font-family:"Consolas",monospace;
+    font-size:18px; font-weight:700; color:#2b3240; transition:.16s;
+  }
+  .idx{font-size:10px; color:#98a2b3; font-family:"Consolas",monospace;}
+  /* 主串：已被模式串覆盖对齐的区域 */
+  .ch.cover{background:#f4f7fe; border-color:#b9c9e8;}
+  /* 正在比对的字符 */
+  .ch.cur{outline:3px solid #f59e0b; outline-offset:1px; background:#fff8e8;}
+  .ch.match{background:var(--greenBg); border-color:var(--green); color:#0b6b3d;}
+  .ch.bad{background:var(--redBg); border-color:var(--red); color:var(--red); animation:shake .3s;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+  .ch.done{background:#eef1f6; border-color:#d5dbe6; color:#98a2b3;}
+
+  /* 对齐指示（模式串上方的箭头连线） */
+  .alignwrap{position:relative; padding-top:16px;}
+  .arrowmark{
+    position:absolute; top:0; width:38px; height:14px; display:flex; justify-content:center;
+  }
+  .arrowmark::after{
+    content:"▼"; font-size:11px; color:var(--amber); line-height:1;
+  }
+
+  /* 两个字符串之间的对齐块 */
+  .blocks{margin-top:8px;}
+  .strrow.trow .ch{width:38px; height:42px;}
+
+  /* 匹配计数 */
+  .stat{display:flex; gap:8px; flex-wrap:wrap; margin-top:11px;}
+  .pill{
+    font-family:"Consolas",monospace; font-size:12px; padding:4px 10px; border-radius:20px;
+    background:#f0f3f8; border:1px solid var(--line); color:var(--sub);
+  }
+  .pill b{color:var(--ink);}
+  .pill.r{background:var(--redBg); border-color:#ffd0da; color:var(--red);}
+  .pill.g{background:var(--greenBg); border-color:#c8ead6; color:var(--green);}
+  .pill.b{background:var(--blueBg); border-color:#d3e0ff; color:var(--blue);}
+  .pill.am{background:var(--amberBg); border-color:#ffe1b8; color:var(--amber);}
+
+  /* 思路核心卡 */
+  .idea{margin-top:13px;}
+  .idea .card-b{padding:11px 13px 13px;}
+  .idea-row{display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border-radius:9px; border:1px solid transparent; transition:.18s; margin-bottom:6px;}
+  .idea-row .n{font-weight:700; color:var(--sub); font-family:"Consolas",monospace; min-width:20px;}
+  .idea-row .t{font-size:12.5px; color:var(--sub);}
+  .idea-row.on{background:var(--amberBg); border-color:#ffe1b8;}
+  .idea-row.on .n{color:var(--amber);}
+  .idea-row.on .t{color:var(--ink); font-weight:600;}
+  .badge{font-size:11px; padding:1px 7px; border-radius:5px; background:var(--amberBg); color:var(--amber); font-weight:700; margin-left:6px;}
+
+  /* 结论 */
+  .verdict{margin-top:12px; font-size:13px; padding:10px 12px; border-radius:10px; background:var(--greenBg); color:#0b6b3d; border:1px solid #c8ead6;}
+  .verdict.warn{background:var(--amberBg); color:#92580a; border-color:#ffe1b8;}
+
+  /* 回退演示条 */
+  .backtrack{
+    margin:8px 0 2px; padding:8px 12px; border-radius:9px; font-size:12.5px;
+    background:var(--redBg); border:1px solid #ffd0da; color:var(--red);
+    display:none; align-items:center; gap:10px; flex-wrap:wrap;
+  }
+  .backtrack.show{display:flex; animation:shake .34s;}
+  .backtrack .bt-chip{
+    font-family:"Consolas",monospace; font-weight:700; background:#fff;
+    border:1px solid #ffc9d6; border-radius:6px; padding:2px 8px;
+  }
+  @media(max-width:940px){
+    .main{grid-template-columns:1fr;}
+    .arrow{flex-direction:row; padding:8px 0; gap:10px;}
+    .arrow .lab{margin:0;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BF 蛮力法 · 模式串匹配动画演示</h1>
+  <div class="sub">在主串 S 中查找模式串 T <b>首次出现</b>的位置。用 <code>i</code> 指向主串、<code>j</code> 指向模式串：从 <code>i</code> 位置开始逐字符比对，<b>一旦失配，i 回退到 <code>i−j+1</code>（即本次起点 +1），j 归零</b>，从主串下一个位置重新对齐。</div>
+
+  <div class="ctrl">
+    <button class="primary" id="btnPlay">▶ 播放</button>
+    <button id="btnPrev">◀ 上一步</button>
+    <button id="btnNext">下一步 ▶</button>
+    <button id="btnReset">⟲ 重来</button>
+    <span style="width:1px;height:22px;background:var(--line);"></span>
+    <div class="seg" id="speedSeg">
+      <button data-sp="0.5">0.5x</button>
+      <button data-sp="1" class="on">1x</button>
+      <button data-sp="2">2x</button>
+      <button data-sp="4">4x</button>
+    </div>
+    <span class="spacer"></span>
+    <span style="font-size:12px;color:var(--sub);">用例：</span>
+    <div class="caselist" id="cases"></div>
+  </div>
+
+  <div class="bar"><i id="barFill"></i></div>
+
+  <div class="main">
+    <!-- 左栏 -->
+    <div class="col">
+      <div class="card">
+        <div class="card-h">① 正在执行的这一行</div>
+        <div class="card-b">
+          <div class="curline" id="curline">—</div>
+          <div class="why" id="why">按「播放」或「下一步」开始。</div>
+          <div class="backtrack" id="backtrack"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h">完整代码（当前行高亮）</div>
+        <pre class="code" id="codeMini"></pre>
+      </div>
+    </div>
+
+    <!-- 箭头 -->
+    <div class="arrow" id="arrow">
+      <div class="glyph" id="arrowGlyph">→</div>
+      <div class="lab" id="arrowLab"></div>
+    </div>
+
+    <!-- 右栏 -->
+    <div class="col">
+      <div class="card">
+        <div class="card-h">② 这行代码造成的状态变化</div>
+        <div class="card-b">
+          <!-- 状态横幅 -->
+          <div class="banner" id="banner">
+            <div class="bn-item">
+              <div class="bn-label">主串指针 i（当前对齐起点）</div>
+              <div class="bn-num" id="bannerI">—</div>
+            </div>
+            <div class="bn-item">
+              <div class="bn-label">模式串指针 j（已匹配长度）</div>
+              <div class="bn-num" id="bannerJ">—</div>
+            </div>
+            <div class="bn-item">
+              <div class="bn-label">本轮窗口 S[i .. i+m-1]</div>
+              <div class="bn-str" id="bannerWin">—</div>
+            </div>
+          </div>
+
+          <!-- 主串 -->
+          <div class="strhead" id="sHead">
+            <span class="tag">主串 S</span>
+            <span class="val" id="sVal"></span>
+            <span class="meta" id="sMeta"></span>
+          </div>
+          <div id="sBlock"></div>
+
+          <!-- 对齐箭头 + 模式串 -->
+          <div class="blocks" id="tWrap">
+            <div class="strhead t">
+              <span class="tag">模式串 T</span>
+              <span class="val" id="tVal"></span>
+              <span class="meta" id="tMeta"></span>
+            </div>
+            <div id="tBlock"></div>
+          </div>
+
+          <div class="rangebox" id="rangeBox"></div>
+        </div>
+      </div>
+      <div class="stat" id="statRow"></div>
+    </div>
+  </div>
+
+  <!-- 思路核心卡 -->
+  <div class="card idea">
+    <div class="card-h">思路核心：BF 的关键是「失配后主串回退」</div>
+    <div class="card-b" id="ideaBox">
+      <div class="idea-row" data-k="align">
+        <div class="n">1</div>
+        <div class="t">设定对齐起点 <code>i</code>（从 0 开始），模式串指针 <code>j = 0</code>。此时模式串的第 j 个字符对准主串的 <code>S[i+j]</code>。</div>
+      </div>
+      <div class="idea-row" data-k="cmp">
+        <div class="n">2</div>
+        <div class="t">逐字符比对 <code>S[i+j] == T[j]</code>：相等则 <code>j++</code> 继续比下一个；</div>
+      </div>
+      <div class="idea-row" data-k="back">
+        <div class="n">3</div>
+        <div class="t"><span class="badge">关键</span>一旦失配：<b>本次起点 + 1</b>，即 <code>i = i − j + 1</code>、<code>j = 0</code>，模式串整体右移一格重新开始 —— 这就是「蛮力」的代价。</div>
+      </div>
+      <div class="idea-row" data-k="succ">
+        <div class="n">4</div>
+        <div class="t">当 <code>j == len(T)</code>（模式串走完）⇒ 匹配成功，返回 <code>i − len(T) + 1</code>。</div>
+      </div>
+      <div class="idea-row" data-k="fail">
+        <div class="n">5</div>
+        <div class="t">若 <code>i</code> 已超出可对齐范围（<code>i &gt; n − m</code>）仍未匹配 ⇒ 主串中不存在该模式串，返回 −1。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="verdict" id="verdict">—</div>
+</div>
+
+<script>
+/* ============ 用例 ============ */
+const CASES = [
+  { s:"ababcabcacbab", t:"abcac", label:"abcac",  note:"教材经典：中途多次失配回退" },
+  { s:"ababcabcacbab", t:"abca",  label:"abca",   note:"用户示例：较短模式串" },
+  { s:"aaabaaa",       t:"aab",   label:"aab",    note:"失配后大量回退（最坏情况倾向）" },
+  { s:"hello world",   t:"world", label:"world",  note:"匹配成功且几乎无回退" },
+  { s:"abcdefg",       t:"xyz",   label:"xyz",    note:"完全匹配失败，返回 −1" },
+];
+
+/* ============ 复刻 BF 代码 ============ */
+/* 经典写法：i 为主串扫描指针，j 为模式串指针。
+   失配时 i = i - j + 1（本次对齐起点 + 1），j = 0。
+   当前对齐起点 = i - j。 */
+function buildTimeline(S, T){
+  const n = S.length, m = T.length;
+  const steps = [];
+  let i = 0, j = 0;          // i: 主串扫描位置；j: 模式串位置
+  let result = -2;           // -2 = 未定
+
+  const startNow = () => i - j;   // 本次对齐起点
+  const snap = () => ({ i: startNow(), j, n, m, result, scanI: i });
+
+  // 初始化
+  steps.push({
+    phase:0, line:"init", kind:"init",
+    title:"i = 0, j = 0",
+    text:"主串扫描指针 i = 0，模式串指针 j = 0。当前对齐起点 = i − j = 0。从 S[0] 与 T[0] 开始比对。",
+    sCov:[], tCov:[], sCur:0, tCur:0,
+    ...snap()
+  });
+
+  while (i < n && j < m){
+    // while 条件成立：还有字符可继续
+    steps.push({
+      phase:1, line:"while", kind:"whileOk",
+      title:"i = " + i + " < n, j = " + j + " < m",
+      text:"继续比对（i=" + i + " 未越界，j=" + j + " 未走完）。当前对齐起点是 " + startNow() + "，正在比 S[" + i + "] 与 T[" + j + "]。",
+      sCov:[], tCov:[], sCur:null, tCur:null,
+      ...snap()
+    });
+
+    const sc = S[i], tc = T[j];
+    const eq = sc === tc;
+    steps.push({
+      phase:2, line: eq ? "cmpOk" : "cmpBad", kind: eq ? "cmpOk" : "cmpBad",
+      title:"S[" + i + "] vs T[" + j + "]",
+      text: eq
+        ? "S[" + i + "]=「" + sc + "」 与 T[" + j + "]=「" + tc + "」相等 ⇒ i++、j++，继续比下一对字符。"
+        : "S[" + i + "]=「" + sc + "」 与 T[" + j + "]=「" + tc + "」不等 ⇒ 本轮失败，需要回退。",
+      sCov: range(0, j-1), tCov: range(0, j-1),
+      sCur: i, tCur: j,
+      sMatch: eq ? range(startNow(), i) : [],
+      sBad: eq ? [] : [i], tBad: eq ? [] : [j],
+      ...snap()
+    });
+
+    if (eq){
+      i++; j++;
+      steps.push({
+        phase:2, line:"adv", kind:"cmpOk",
+        title:"i = " + i + ", j = " + j,
+        text: "相等后前进：i = " + i + "，j = " + j + "。对齐起点仍为 " + startNow() + "（已连续匹配 " + j + " 个字符）。",
+        sCov: range(0, j-1), tCov: range(0, j-1),
+        sCur: (i<n && j<m) ? i : null, tCur: (i<n && j<m) ? j : null,
+        sMatch: range(startNow(), i-1),
+        ...snap()
+      });
+
+      if (j === m){
+        // 匹配成功
+        const pos = i - m;
+        result = pos;
+        steps.push({
+          phase:3, line:"succ", kind:"succ",
+          title:"j == m ⇒ 匹配成功",
+          text:"模式串全部 " + m + " 个字符都比完了（j == m = " + m + "）⇒ 找到模式串，返回 i − m = " + i + " − " + m + " = " + pos + "。",
+          sCov: range(0, m-1), tCov: range(0, m-1),
+          sCur: null, tCur: null,
+          sMatch: range(pos, pos+m-1),
+          ...snap()
+        });
+        break;
+      }
+    } else {
+      // 失配，回退：i = i - j + 1（对齐起点 + 1）
+      const oldI = i, oldJ = j;
+      const oldStart = i - j;
+      const newStart = oldStart + 1;
+      const newI = oldI - oldJ + 1;
+      steps.push({
+        phase:2, line:"back", kind:"back",
+        title:"i = i − j + 1",
+        text:"本轮对齐起点 " + oldStart + "、比到 j=" + oldJ + " 处失配。蛮力法不利用已比信息，把模式串整体右移一格：i = " + oldI + " − " + oldJ + " + 1 = " + newI + "（即起点 " + oldStart + " → " + newStart + "），j = 0。",
+        sCov: range(0, oldJ-1), tCov: range(0, oldJ-1),
+        sCur: null, tCur: null,
+        sBad: [oldI], tBad: [oldJ],
+        sMatch: range(oldStart, oldI-1),
+        backtrack: { from: oldStart, to: newStart, j: oldJ },
+        ...snap()
+      });
+      i = newI; j = 0;
+      steps.push({
+        phase:2, line:"back2", kind:"back",
+        title:"i = " + i + ", j = 0",
+        text:"回退完成：新对齐起点 i = " + i + "，j = 0。下一轮从 S[" + i + "] 与 T[0] 重新开始比对。",
+        sCov:[], tCov:[], sCur: i<n ? i : null, tCur: i<n ? 0 : null,
+        ...snap()
+      });
+    }
+  }
+
+  if (result === -2){
+    result = -1;
+    steps.push({
+      phase:3, line:"fail", kind:"fail",
+      title:"i ≥ n 或 j < m ⇒ 返回 −1",
+      text:"扫描指针已到主串末尾仍未匹配完整模式串 ⇒ 主串中不存在模式串，返回 −1。（BF 最多尝试 n − m + 1 = " + Math.max(0,n-m+1) + " 个对齐位置。）",
+      sCov:[], tCov:[], sCur:null, tCur:null,
+      ...snap()
+    });
+  }
+
+  steps.push({
+    phase:4, line:"ret", kind:"done",
+    title:"return " + (result>=0 ? result : "-1"),
+    text: "算法结束，返回 " + (result>=0 ? result : "-1") + (result>=0 ? "（模式串首次出现位置）" : "（未找到）") + "。",
+    sCov:[], tCov:[], sCur:null, tCur:null,
+    ...snap()
+  });
+
+  return { steps, res: result };
+}
+function range(a,b){ const r=[]; if(b<a) return r; for(let k=a;k<=b;k++) r.push(k); return r; }
+
+/* ============ 代码行 ============ */
+const CODE = [
+  {id:"init",  txt:"i = 0;  j = 0"},
+  {id:"while", txt:"while i < n and j < m:"},
+  {id:"cmpOk", txt:"    if S[i] == T[j]:  i += 1;  j += 1   # 相等，双指针前进"},
+  {id:"adv",   txt:"        # 继续下一对"},
+  {id:"cmpBad",txt:"    else:                        # 失配"},
+  {id:"back",  txt:"        i = i - j + 1            # 回退到 本次起点+1"},
+  {id:"back2", txt:"        j = 0"},
+  {id:"succ",  txt:"if j == m:  return i - m   # 模式串走完 → 找到"},
+  {id:"fail",  txt:"return -1                  # 未找到"},
+  {id:"ret",   txt:"return result"},
+];
+function lineCls(kind){
+  if (kind==="cmpBad" || kind==="back" || kind==="fail") return "onw";
+  if (kind==="cmpOk" || kind==="adv") return "on";
+  if (kind==="back2" || kind==="whileOk") return "onam";
+  if (kind==="succ" || kind==="done") return "onok";
+  return "on";
+}
+
+/* ============ 状态 ============ */
+let cur = 0, steps = [], res = -2, playing = false, speed = 1, timer = null, caseIdx = 0, lastI = -999;
+
+/* ============ 渲染 ============ */
+const $ = id => document.getElementById(id);
+
+function render(){
+  const st = steps[cur];
+  if (!st) return;
+  const c = CASES[caseIdx];
+  const S = c.s, T = c.t, n = S.length, m = T.length;
+
+  // 当前行
+  $("curline").className = "curline " + (st.kind==="cmpBad"||st.kind==="back"||st.kind==="fail" ? "k-write"
+    : st.kind==="cmpOk"||st.kind==="succ"||st.kind==="done" ? "k-ok" : st.kind==="back2"||st.kind==="whileOk" ? "k-amber" : "");
+  $("curline").textContent = st.title;
+  $("why").innerHTML = st.text;
+
+  // 代码高亮
+  let html = "";
+  const cls = lineCls(st.kind);
+  CODE.forEach(cc=>{
+    const on = cc.id===st.line ? cls : "";
+    let t = cc.txt.replace(/(#.*)$/, mm=>'<span class="cm">'+mm+'</span>');
+    html += '<span class="ln '+on+'">'+t+'</span>';
+  });
+  $("codeMini").innerHTML = html;
+
+  // 箭头
+  const ag = $("arrow"), agl = $("arrowGlyph"), lab = $("arrowLab");
+  ag.className = "arrow";
+  let glyph="→", label="执行这行";
+  if (st.kind==="cmpOk"){ glyph="⇄"; label="相等，j++"; ag.classList.add("hot"); }
+  else if (st.kind==="cmpBad"){ glyph="✕"; label="失配"; ag.classList.add("hotw"); }
+  else if (st.kind==="back"){ glyph="⟲"; label="回退 i"; ag.classList.add("hotw"); }
+  else if (st.kind==="back2"){ glyph="⟲"; label="重新对齐"; ag.classList.add("hot"); }
+  else if (st.kind==="succ"){ glyph="✓"; label="匹配成功"; ag.classList.add("hot"); }
+  else if (st.kind==="fail"){ glyph="✕"; label="未找到"; ag.classList.add("hotw"); }
+  else if (st.kind==="whileOk"){ glyph="→"; label="对齐起点 i"; ag.classList.add("hot"); }
+  else if (st.kind==="done"){ glyph="✓"; label="完成"; ag.classList.add("hot"); }
+  agl.textContent = glyph; lab.textContent = label;
+
+  // 回退条
+  const bt = $("backtrack");
+  if (st.backtrack){
+    bt.className = "backtrack show";
+    bt.innerHTML = '⟲ <b>回退</b>：本次从 i=' + st.backtrack.from + ' 开始、比到 j=' + st.backtrack.j
+      + ' 失配　→　起点前进 1 格：'
+      + '<span class="bt-chip">i = ' + st.backtrack.from + ' − ' + st.backtrack.j + ' + 1 = <b>' + st.backtrack.to + '</b></span>'
+      + '<span class="bt-chip">j = 0</span>';
+  } else {
+    bt.className = "backtrack";
+    bt.innerHTML = "";
+  }
+
+  // 主串标题
+  $("sVal").innerHTML = colorize(S, st.i, m, st);
+  $("sMeta").textContent = "n = " + n;
+  // 模式串标题
+  $("tVal").innerHTML = colorizeT(T);
+  $("tMeta").textContent = "m = " + m;
+
+  // 主串格子
+  let sh = '<div class="strrow">';
+  for (let k=0;k<n;k++){
+    let cl = "ch";
+    if (st.sCov && st.sCov.includes(k - st.i)) cl += " cover";
+    if (st.sMatch && st.sMatch.includes(k)) cl += " match";
+    if (st.sBad && st.sBad.includes(k)) cl += " bad";
+    if (st.sCur===k) cl += " cur";
+    if (st.result!==-2 && st.result>=0 && k>=st.result && k<st.result+m) cl += " match";
+    sh += '<div class="cellw"><div class="'+cl+'">'+S[k]+'</div><div class="idx">'+k+'</div></div>';
+  }
+  sh += '</div>';
+
+  // 模式串格子（与主串 i 位置左对齐：前面补占位）
+  let th = '<div class="strrow trow" style="padding-left:' + (st.i*42) + 'px">';
+  for (let k=0;k<m;k++){
+    let cl = "ch";
+    if (st.tCov && st.tCov.includes(k)) cl += " cover";
+    if (st.tBad && st.tBad.includes(k)) cl += " bad";
+    if (st.tCur===k) cl += " cur";
+    if (st.sMatch && st.sMatch.includes(st.i+k)) cl += " match";
+    th += '<div class="cellw"><div class="'+cl+'">'+T[k]+'</div><div class="idx">'+k+'</div></div>';
+  }
+  th += '</div>';
+
+  $("sBlock").innerHTML = sh;
+  $("tBlock").innerHTML = th;
+
+  // 状态横幅
+  $("bannerI").textContent = (st.result!==-2 && st.result<0) ? "越界" : st.i;
+  $("bannerI").className = "bn-num";
+  $("bannerJ").textContent = st.j;
+  $("bannerWin").textContent = (st.i + m <= n) ? ('"' + S.slice(st.i, st.i+m) + '"') : "（放不下）";
+  $("bannerI").classList.remove("pulse");
+  if (lastI !== st.i){ $("bannerI").classList.add("pulse"); }
+
+  // 范围提示
+  const rb = $("rangeBox");
+  if (st.i + m <= n){
+    rb.innerHTML = '<span class="rl">当前对齐：</span>'
+      + '<span class="rngchip s">主串 S[' + st.i + '..' + (st.i+m-1) + '] = "' + S.slice(st.i, st.i+m) + '"</span>'
+      + '<span class="lnk">⟷</span>'
+      + '<span class="rngchip t">模式串 T[0..' + (m-1) + '] = "' + T + '"</span>'
+      + '<span class="lnk">｜</span>'
+      + '<span class="rl">已匹配长度 j = <b>' + st.j + '</b></span>';
+  } else {
+    rb.innerHTML = '<span class="rl">当前对齐：</span><span style="color:#98a2b3">（i 已超出 n − m，无法再对齐）</span>';
+  }
+
+  // 状态徽标
+  let sr = "";
+  sr += '<span class="pill b">i = <b>' + (st.result!==-2 && st.result<0 ? "越界" : st.i) + '</b></span>';
+  sr += '<span class="pill am">j = <b>' + st.j + '</b></span>';
+  sr += '<span class="pill">n = <b>' + n + '</b>　m = <b>' + m + '</b></span>';
+  if (typeof st.i === "number" && typeof st.j === "number" && st.j>0) sr += '<span class="pill g">已匹配 ' + st.j + ' 个</span>';
+  if (st.kind==="cmpBad") sr += '<span class="pill r">失配</span>';
+  if (st.kind==="back") sr += '<span class="pill r">回退生效</span>';
+  if (st.kind==="succ") sr += '<span class="pill g">匹配成功 @' + (st.i) + '</span>';
+  if (st.kind==="fail") sr += '<span class="pill r">未找到 −1</span>';
+  $("statRow").innerHTML = sr;
+
+  // 进度
+  $("barFill").style.width = ((cur+1)/steps.length*100) + "%";
+
+  // 核心卡
+  document.querySelectorAll(".idea-row").forEach(r=>r.classList.remove("on"));
+  let k2 = null;
+  if (st.kind==="whileOk" || st.kind==="init") k2="align";
+  else if (st.kind==="cmpOk") k2="cmp";
+  else if (st.kind==="cmpBad" || st.kind==="back" || st.kind==="back2") k2="back";
+  else if (st.kind==="succ" || st.kind==="done") k2="succ";
+  else if (st.kind==="fail") k2="fail";
+  if (k2){ const el=document.querySelector('.idea-row[data-k="'+k2+'"]'); if(el) el.classList.add("on"); }
+
+  // 结论
+  const v = $("verdict");
+  if (st.kind==="done"){
+    if (res>=0){
+      v.className = "verdict";
+      v.innerHTML = "✓ 匹配成功：模式串 T=\"" + T + "\" 首次出现在主串 S 的位置 <b>" + res + "</b>。总共尝试了 " + steps.filter(x=>x.kind==="whileOk").length + " 次对齐。";
+    } else {
+      v.className = "verdict warn";
+      v.innerHTML = "✕ 未找到：模式串 T=\"" + T + "\" 不在主串 S 中，返回 −1。（蛮力法需要尝试全部 " + (n-m+1>0?n-m+1:0) + " 个对齐位置。）";
+    }
+  } else {
+    v.className = "verdict warn";
+    v.innerHTML = "思路小结：BF 用双指针 i（主串）/ j（模式串）逐字符比对；失配时 <b>i = i − j + 1、j = 0</b>，模式串整体右移一格重来 —— 不利用已比信息，最坏 O(n·m)。";
+  }
+
+  lastI = st.i;
+  $("btnPrev").disabled = cur<=0;
+  $("btnNext").disabled = cur>=steps.length-1;
+}
+
+function colorize(S, i, m, st){
+  let h = "";
+  for (let k=0;k<S.length;k++){
+    const hot = k>=i && k<i+m;
+    h += '<span style="' + (hot ? 'color:#1d4fd7;' : 'color:#a9b4c6;') + '">' + S[k] + '</span>';
+  }
+  return h;
+}
+function colorizeT(T){
+  let h = "";
+  for (let k=0;k<T.length;k++) h += '<span style="color:#7c3aed;">' + T[k] + '</span>';
+  return h;
+}
+
+/* ============ 播放控制 ============ */
+function go(d){ cur = Math.max(0, Math.min(steps.length-1, cur+d)); render(); }
+function play(){
+  if (playing){ pause(); return; }
+  if (cur>=steps.length-1){ cur=0; render(); }
+  playing = true; $("btnPlay").textContent = "⏸ 暂停";
+  timer = setInterval(()=>{
+    if (cur>=steps.length-1){ pause(); return; }
+    go(1);
+  }, 900/speed);
+}
+function pause(){ playing=false; $("btnPlay").textContent="▶ 播放"; clearInterval(timer); }
+
+function loadCase(idx){
+  caseIdx = idx; pause();
+  const built = buildTimeline(CASES[idx].s, CASES[idx].t);
+  steps = built.steps; res = built.res;
+  cur = 0; lastI = -999; render();
+  document.querySelectorAll("#cases button").forEach((b,i)=>b.classList.toggle("on", i===idx));
+}
+
+/* ============ 初始化 ============ */
+const caseBox = $("cases");
+CASES.forEach((c,i)=>{
+  const b = document.createElement("button");
+  b.textContent = c.label;
+  b.title = c.note;
+  b.onclick = ()=>loadCase(i);
+  caseBox.appendChild(b);
+});
+
+$("btnPlay").onclick = play;
+$("btnPrev").onclick = ()=>{ pause(); go(-1); };
+$("btnNext").onclick = ()=>{ pause(); go(1); };
+$("btnReset").onclick = ()=>{ pause(); cur=0; render(); };
+document.querySelectorAll("#speedSeg button").forEach(b=>{
+  b.onclick = ()=>{
+    speed = parseFloat(b.dataset.sp);
+    document.querySelectorAll("#speedSeg button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");
+    if (playing){ pause(); play(); }
+  };
+});
+window.addEventListener("keydown", e=>{
+  if (e.key==="ArrowRight"){ pause(); go(1); e.preventDefault(); }
+  else if (e.key==="ArrowLeft"){ pause(); go(-1); e.preventDefault(); }
+  else if (e.key===" "){ play(); e.preventDefault(); }
+  else if (e.key==="r" || e.key==="R"){ pause(); cur=0; render(); }
+});
+
+loadCase(0);
+
+/* ============ 自检 ============ */
+(function selfCheck(){
+  const NEED = ["phase","line","kind","i","j","n","m","result","title","text"];
+  const bad = [];
+  // 参考实现：朴素 BF
+  function bfRef(S,T){
+    const n=S.length,m=T.length;
+    for(let i=0;i<=n-m;i++){
+      let j=0;
+      while(j<m && S[i+j]===T[j]) j++;
+      if(j===m) return i;
+    }
+    return -1;
+  }
+  CASES.forEach((c,ci)=>{
+    const r = buildTimeline(c.s,c.t);
+    r.steps.forEach((st,si)=>NEED.forEach(k=>{ if(!(k in st)) bad.push(`用例${ci} 第${si}步 缺 ${k}`); }));
+    const exp = bfRef(c.s,c.t);
+    if (r.res !== exp) bad.push(`用例${ci}(${c.t}) 结果=${r.res} 期望 ${exp}`);
+  });
+  if (bad.length) console.error("[自检未通过]\n"+bad.slice(0,20).join("\n"));
+  else console.log("[自检通过] 字段完整、BF 结果全部正确");
+  window.__selfCheck = bad;
+})();
+</script>
+</body>
+</html>
