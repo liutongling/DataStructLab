@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>数据结构实验平台</title>
+<title>数据结构实验平台 · 严蔚敏教材章节</title>
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--fg:#1b2330;--muted:#6b7583;--border:#e2e7ee;--accent:#2f6feb;--chip:#eef2f8;--hl:#e3edff}
 @media (prefers-color-scheme:dark){:root{--bg:#11161e;--card:#1a212c;--fg:#e7ecf3;--muted:#96a1b0;--border:#2a3341;--accent:#6fa0ff;--chip:#232c39;--hl:#263c63}}
@@ -13,14 +13,20 @@ header{padding:14px 20px;border-bottom:1px solid var(--border);background:var(--
 header h1{font-size:18px;margin:0;font-weight:600}
 header .sub{color:var(--muted);font-size:12px}
 header .spacer{flex:1}
-input[type=search]{width:min(320px,60vw);padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);font-size:13px;outline:none}
+.toggle{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.toggle input{accent-color:var(--accent);cursor:pointer}
+input[type=search]{width:min(300px,58vw);padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);font-size:13px;outline:none}
 input[type=search]:focus{border-color:var(--accent)}
-.layout{flex:1;display:grid;grid-template-columns:280px 1fr;min-height:0}
+.layout{flex:1;display:grid;grid-template-columns:290px 1fr;min-height:0}
 .side{border-right:1px solid var(--border);overflow-y:auto;background:var(--card);padding:12px}
 .group{margin-bottom:14px}
-.group h2{font-size:11px;letter-spacing:.06em;color:var(--muted);margin:10px 8px 6px;font-weight:600}
+.group h2{font-size:12px;letter-spacing:.02em;color:var(--fg);margin:12px 8px 6px;font-weight:600;display:flex;align-items:center;gap:6px}
+.group h2 .n{color:var(--muted);font-weight:400;font-size:11px;margin-left:auto;font-family:ui-monospace,Consolas,monospace}
+.group.bare{opacity:.45}
+.group.bare h2{color:var(--muted)}
+.bare-note{margin:0 8px 4px;font-size:11px;color:var(--muted)}
 .item{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:9px;padding:8px 10px;cursor:pointer;color:var(--fg);font:inherit;font-size:13px;line-height:1.45}
-.item small{display:block;color:var(--muted);font-size:11px;font-family:ui-monospace,Consolas,monospace}
+.item small{display:block;color:var(--muted);font-size:11px}
 .item:hover{background:var(--chip)}
 .item.on{background:var(--hl);border-color:var(--accent)}
 .empty{padding:20px 10px;color:var(--muted);font-size:13px}
@@ -32,13 +38,17 @@ input[type=search]:focus{border-color:var(--accent)}
 button{font:12px inherit;background:var(--chip);color:var(--fg);border:1px solid var(--border);border-radius:7px;padding:6px 11px;cursor:pointer;white-space:nowrap}
 button:hover{border-color:var(--accent)}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+a.btn{font:12px inherit;background:var(--chip);color:var(--fg);border:1px solid var(--border);border-radius:7px;padding:6px 11px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}
+a.btn:hover{border-color:var(--accent)}
+a.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.warn{position:absolute;left:12px;right:12px;top:12px;z-index:2;display:none;background:var(--card);border:1px solid var(--accent);border-radius:10px;padding:12px 14px;font-size:12px;line-height:1.7;color:var(--fg)}
 .frame-wrap{flex:1;position:relative;min-height:0}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .hint{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;background:var(--bg)}
 @media (max-width:900px){
   body{overflow:auto;height:auto;min-height:100vh}
   .layout{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-  .side{border-right:0;border-bottom:1px solid var(--border);max-height:36vh}
+  .side{border-right:0;border-bottom:1px solid var(--border);max-height:38vh}
   .frame-wrap{height:72vh}
   header h1{font-size:16px}
 }
@@ -49,7 +59,8 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
   <h1>数据结构实验平台</h1>
   <span class="sub" id="count"></span>
   <span class="spacer"></span>
-  <input type="search" id="q" placeholder="搜索实验、文件名、关键词…" autocomplete="off">
+  <label class="toggle"><input type="checkbox" id="only-covered">只看有实验的章</label>
+  <input type="search" id="q" placeholder="搜索实验、章节、关键词…" autocomplete="off">
 </header>
 <div class="layout">
   <aside class="side" id="side"></aside>
@@ -59,45 +70,65 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
       <span class="spacer"></span>
       <button id="reload">重新加载</button>
       <button id="copy">复制链接</button>
-      <button class="primary" id="open">新窗口打开</button>
+      <a class="btn primary" id="open" target="_blank" rel="noopener">新窗口打开</a>
     </div>
     <div class="frame-wrap">
-      <div class="hint" id="hint">从左侧选择一个实验，页面会在这里打开，原文件不做任何改动。</div>
-      <iframe id="frame" title="实验页面" style="display:none"></iframe>
+      <iframe id="frame" title="实验内容"></iframe>
+      <div class="hint" id="hint">左侧按严蔚敏《数据结构（C语言版）》章节组织，点击实验后在右侧打开，原文件不做任何改动。</div>
+      <div class="warn" id="warn"></div>
     </div>
   </main>
 </div>
 <script>
 const BASE = "DataStructLab/";
+const CHAPTERS = [
+  {no:1, name:"绪论"},
+  {no:2, name:"线性表"},
+  {no:3, name:"栈和队列"},
+  {no:4, name:"串"},
+  {no:5, name:"数组和广义表"},
+  {no:6, name:"树和二叉树"},
+  {no:7, name:"图"},
+  {no:8, name:"动态存储管理"},
+  {no:9, name:"查找"},
+  {no:10, name:"内部排序"},
+  {no:11, name:"外部排序"},
+  {no:12, name:"文件"}
+];
 const EXPERIMENTS = [
-  {id:"bf", file:"bf_match_anim.html", title:"BF 蛮力法 · 模式串匹配", group:"串与模式匹配", tags:"串 BF 暴力 匹配"},
-  {id:"next-bf", file:"next_bf_anim.html", title:"KMP · next 数组（暴力求法）", group:"串与模式匹配", tags:"KMP next 数组"},
-  {id:"next-pro", file:"next_pro_anim.html", title:"KMP · next 数组优化版", group:"串与模式匹配", tags:"KMP next 优化"},
-  {id:"gl-init", file:"gl_anim.html", title:"广义表 · 头尾链表构造 InitStrToList", group:"广义表", tags:"广义表 头尾链表 构造"},
-  {id:"gl-append", file:"gl_append2_anim.html", title:"广义表 · AppendTable1 包一层", group:"广义表", tags:"广义表 添加元素"},
-  {id:"tree-build", file:"tree_build_anim.html", title:"先序序列建树 · 共享游标 d", group:"树与二叉树", tags:"二叉树 先序 建树"},
-  {id:"pre-seq", file:"pre_sequence_animation.html", title:"PreSequence · 栈 + rNode", group:"树与二叉树", tags:"栈 序列"},
-  {id:"redblack", file:"redblack-lab.html", title:"红黑树交互实验室", group:"树与二叉树", tags:"红黑树 平衡树"},
-  {id:"btree", file:"btree-lab.html", title:"B-树交互实验室", group:"树与二叉树", tags:"B树 多路平衡"},
-  {id:"bplus", file:"bplus-lab.html", title:"B+树交互实验室 · 严蔚敏版", group:"树与二叉树", tags:"B+树"},
-  {id:"graph", file:"广度优先遍历动画.html", title:"图的遍历 · DFS 栈 / BFS 队列", group:"图", tags:"图 BFS DFS 遍历"},
-  {id:"lc1249", file:"leetcode-1249-intuitive.html", title:"LeetCode 1249 · 移除无效括号", group:"LeetCode 题解", tags:"括号 栈"},
-  {id:"lc1823", file:"leetcode-1823-circular-game.html", title:"LeetCode 1823 · 圆环与队列", group:"LeetCode 题解", tags:"约瑟夫环 队列"}
+  {id:"lc1249", file:"leetcode-1249-intuitive.html", title:"LeetCode 1249 · 移除无效括号", ch:3, point:"栈的应用 · 括号匹配", tags:"栈 括号 LeetCode"},
+  {id:"lc1823", file:"leetcode-1823-circular-game.html", title:"LeetCode 1823 · 圆环与队列", ch:3, point:"队列的应用 · 约瑟夫环", tags:"队列 循环链表 约瑟夫环 LeetCode"},
+  {id:"bf", file:"bf_match_anim.html", title:"BF 蛮力法 · 模式串匹配", ch:4, point:"串的模式匹配 · BF 蛮力法", tags:"串 BF 暴力 匹配"},
+  {id:"next-bf", file:"next_bf_anim.html", title:"KMP · next 数组（暴力求法）", ch:4, point:"串的模式匹配 · next 数组", tags:"串 KMP next 数组"},
+  {id:"next-pro", file:"next_pro_anim.html", title:"KMP · next 数组优化版", ch:4, point:"串的模式匹配 · next 优化版", tags:"串 KMP next 优化"},
+  {id:"gl-init", file:"gl_anim.html", title:"广义表 · 头尾链表构造 InitStrToList", ch:5, point:"广义表 · 头尾链表存储与建表", tags:"广义表 头尾链表 构造"},
+  {id:"gl-append", file:"gl_append2_anim.html", title:"广义表 · AppendTable1 包一层", ch:5, point:"广义表操作 · 添加元素", tags:"广义表 添加元素"},
+  {id:"tree-build", file:"tree_build_anim.html", title:"先序序列建树 · 共享游标 d", ch:6, point:"二叉树的建立 · 递归先序遍历", tags:"二叉树 先序 建树 递归"},
+  {id:"pre-seq", file:"pre_sequence_animation.html", title:"PreSequence · 栈 + rNode", ch:6, point:"二叉树的建立 · 栈实现先序序列", tags:"二叉树 先序 栈 非递归"},
+  {id:"graph", file:"广度优先遍历动画.html", title:"图的遍历 · DFS 栈 / BFS 队列", ch:7, point:"图的遍历 · 深度优先与广度优先", tags:"图 BFS DFS 遍历"},
+  {id:"btree", file:"btree-lab.html", title:"B-树交互实验室", ch:9, point:"动态查找表 · B-树", tags:"查找 B树 多路平衡"},
+  {id:"bplus", file:"bplus-lab.html", title:"B+树交互实验室 · 严蔚敏版", ch:9, point:"动态查找表 · B+树", tags:"查找 B+树"},
+  {id:"redblack", file:"redblack-lab.html", title:"红黑树交互实验室", ch:9, point:"平衡查找树 · 红黑树（教材拓展）", tags:"查找 红黑树 平衡树 拓展"}
 ];
 const $ = id => document.getElementById(id);
+const chapterOf = no => CHAPTERS.find(c => c.no === no);
 let current = null;
 
 function renderSide(){
   const kw = $("q").value.trim().toLowerCase();
-  const list = EXPERIMENTS.filter(e => !kw || (e.title + e.file + e.tags + e.group).toLowerCase().includes(kw));
+  const onlyCovered = $("only-covered").checked;
+  const list = EXPERIMENTS.filter(e => !kw ||
+    (e.title + e.file + e.tags + e.point + "第" + e.ch + "章" + chapterOf(e.ch).name).toLowerCase().includes(kw));
   let html = "";
-  [...new Set(EXPERIMENTS.map(e => e.group))].forEach(g => {
-    const items = list.filter(e => e.group === g);
-    if (!items.length) return;
-    html += '<div class="group"><h2>' + g + "（" + items.length + "）</h2>";
+  CHAPTERS.forEach(c => {
+    const items = list.filter(e => e.ch === c.no);
+    if (!items.length && (kw || onlyCovered)) return;
+    html += '<div class="group' + (items.length ? "" : " bare") + '"><h2>第' + c.no + "章 " + c.name
+      + '<span class="n">' + (items.length ? items.length + " 个实验" : "未覆盖") + "</span></h2>";
+    if (!items.length){ html += '<p class="bare-note">本章暂无实验，等待补充。</p>'; }
     items.forEach(e => {
       html += '<button class="item' + (current && current.id === e.id ? " on" : "") + '" data-id="' + e.id + '">'
-        + e.title + "<small>" + e.file + "</small></button>";
+        + e.title + "<small>" + e.point + "</small></button>";
     });
     html += "</div>";
   });
@@ -105,23 +136,38 @@ function renderSide(){
   Array.from($("side").querySelectorAll(".item")).forEach(b => b.onclick = () => select(b.dataset.id));
 }
 
+let loadTimer = null;
+function showWarn(msg){
+  $("warn").textContent = msg;
+  $("warn").style.display = "block";
+}
 function select(id){
   const e = EXPERIMENTS.find(x => x.id === id);
   if (!e) return;
   current = e;
+  const c = chapterOf(e.ch);
+  const url = BASE + encodeURI(e.file);
   $("cur-title").textContent = e.title;
-  $("cur-file").textContent = BASE + e.file;
-  $("frame").src = BASE + encodeURI(e.file);
+  $("cur-file").textContent = "第" + c.no + "章 " + c.name + " ｜ " + BASE + e.file;
+  $("open").href = url;
   $("frame").style.display = "block";
   $("hint").style.display = "none";
+  $("warn").style.display = "none";
+  $("frame").src = url;
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => showWarn("内嵌页面 4 秒内没有加载完成，通常是当前预览面板限制了嵌套页面。请点右上角「新窗口打开」，或本地双击 index.html 使用。"), 4000);
+  fetch(url, {method:"HEAD"}).then(r => {
+    if (!r.ok) showWarn("当前预览里请求 " + BASE + e.file + " 返回 " + r.status + "：这个预览只包含 index.html，没有实验文件。请改用完整预览 http://127.0.0.1:8123/ 、本地双击 index.html，或部署到 GitHub Pages。");
+  }).catch(() => {});
   try { localStorage.setItem("ds:last", id); } catch (err) {}
-  if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  try { if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id); } catch (err) {}
   renderSide();
 }
+$("frame").addEventListener("load", () => clearTimeout(loadTimer));
 
 $("q").addEventListener("input", renderSide);
+$("only-covered").addEventListener("change", renderSide);
 $("reload").onclick = () => { if (current) $("frame").src = $("frame").src; };
-$("open").onclick = () => { if (current) window.open(BASE + encodeURI(current.file), "_blank"); };
 $("copy").onclick = async () => {
   if (!current) return;
   const url = location.origin + location.pathname + "#" + current.id;
@@ -130,7 +176,9 @@ $("copy").onclick = async () => {
   setTimeout(() => { $("copy").textContent = "复制链接"; }, 1800);
 };
 window.addEventListener("hashchange", () => select(location.hash.slice(1)));
-$("count").textContent = EXPERIMENTS.length + " 个实验 · 原页面零改动 · 支持本地双击与 GitHub Pages";
+const covered = new Set(EXPERIMENTS.map(e => e.ch)).size;
+$("count").textContent = "严蔚敏《数据结构（C语言版）》章节框架 · 覆盖 " + covered + "/" + CHAPTERS.length
+  + " 章 · " + EXPERIMENTS.length + " 个实验";
 renderSide();
 let start = location.hash.slice(1);
 if (!EXPERIMENTS.some(e => e.id === start)){
